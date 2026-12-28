@@ -1,0 +1,20 @@
+package com.example.taskplanner
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import com.example.taskplanner.ui.TaskPlannerApp
+import com.example.taskplanner.ui.theme.TaskPlannerTheme
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent {
+            TaskPlannerTheme {
+                TaskPlannerApp()
+            }
+        }
+    }
+}
