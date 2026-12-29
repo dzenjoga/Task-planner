@@ -1,6 +1,7 @@
 package com.example.taskplanner.data
 
 import android.content.Context
+import org.json.JSONArray
 
 enum class ThemeMode {
     SYSTEM,
@@ -26,7 +27,9 @@ data class AppSettings(
     val notificationsEnabled: Boolean = true,
     val showProgressCard: Boolean = true,
     val defaultPriority: TaskPriority = TaskPriority.MEDIUM,
-    val defaultCategory: TaskCategory = TaskCategory.PERSONAL
+    val defaultCategory: TaskCategory = TaskCategory.PERSONAL,
+    val defaultCustomCategory: String = "",
+    val customCategories: List<String> = emptyList()
 )
 
 class SettingsRepository(context: Context) {
@@ -40,6 +43,30 @@ class SettingsRepository(context: Context) {
         val showProgress = prefs.getBoolean(KEY_SHOW_PROGRESS, true)
         val priorityName = prefs.getString(KEY_DEFAULT_PRIORITY, TaskPriority.MEDIUM.name)
         val categoryName = prefs.getString(KEY_DEFAULT_CATEGORY, TaskCategory.PERSONAL.name)
+        val defaultCustom = prefs.getString(KEY_DEFAULT_CUSTOM_CATEGORY, "").orEmpty()
+        val rawCustomList = prefs.getString(KEY_CUSTOM_CATEGORIES, null)
+        val customList = if (rawCustomList.isNullOrBlank()) {
+            emptyList()
+        } else {
+            runCatching {
+                val arr = JSONArray(rawCustomList)
+                buildList {
+                    for (i in 0 until arr.length()) {
+                        val name = arr.optString(i).trim()
+                        if (name.isNotEmpty()) add(name)
+                    }
+                }.distinctBy { it.lowercase() }
+            }.getOrElse { emptyList() }
+        }
+
+        val resolvedDefaultCustom = if (
+            defaultCustom.isNotBlank() &&
+            customList.any { it.equals(defaultCustom, ignoreCase = true) }
+        ) {
+            customList.first { it.equals(defaultCustom, ignoreCase = true) }
+        } else {
+            ""
+        }
 
         return AppSettings(
             themeMode = ThemeMode.entries.firstOrNull { it.name == themeName } ?: ThemeMode.SYSTEM,
@@ -50,11 +77,20 @@ class SettingsRepository(context: Context) {
             defaultPriority = TaskPriority.entries.firstOrNull { it.name == priorityName }
                 ?: TaskPriority.MEDIUM,
             defaultCategory = TaskCategory.entries.firstOrNull { it.name == categoryName }
-                ?: TaskCategory.PERSONAL
+                ?: TaskCategory.PERSONAL,
+            defaultCustomCategory = resolvedDefaultCustom,
+            customCategories = customList
         )
     }
 
     fun saveSettings(settings: AppSettings) {
+        val arr = JSONArray()
+        settings.customCategories
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .distinctBy { it.lowercase() }
+            .forEach { arr.put(it) }
+
         prefs.edit()
             .putString(KEY_THEME, settings.themeMode.name)
             .putString(KEY_LANGUAGE, settings.language.code)
@@ -63,6 +99,8 @@ class SettingsRepository(context: Context) {
             .putBoolean(KEY_SHOW_PROGRESS, settings.showProgressCard)
             .putString(KEY_DEFAULT_PRIORITY, settings.defaultPriority.name)
             .putString(KEY_DEFAULT_CATEGORY, settings.defaultCategory.name)
+            .putString(KEY_DEFAULT_CUSTOM_CATEGORY, settings.defaultCustomCategory)
+            .putString(KEY_CUSTOM_CATEGORIES, arr.toString())
             .apply()
     }
 
@@ -81,6 +119,8 @@ class SettingsRepository(context: Context) {
         private const val KEY_SHOW_PROGRESS = "settings_show_progress"
         private const val KEY_DEFAULT_PRIORITY = "settings_default_priority"
         private const val KEY_DEFAULT_CATEGORY = "settings_default_category"
+        private const val KEY_DEFAULT_CUSTOM_CATEGORY = "settings_default_custom_category"
+        private const val KEY_CUSTOM_CATEGORIES = "settings_custom_categories"
 
         val ALLOWED_POMODORO_MINUTES = listOf(15, 25, 30, 45, 60)
     }

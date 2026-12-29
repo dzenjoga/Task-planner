@@ -9,10 +9,11 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -83,6 +84,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
 import com.example.taskplanner.data.AppSettings
 import com.example.taskplanner.data.SubTask
@@ -112,7 +114,7 @@ private enum class TaskFilter {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun TaskPlannerApp(
     settings: AppSettings = AppSettings(),
@@ -181,6 +183,51 @@ fun TaskPlannerApp(
     fun updateTasks(newList: List<TaskItem>) {
         tasks = newList
         repository.saveTasks(newList)
+    }
+
+    fun categoryExists(name: String): Boolean {
+        val clean = name.trim()
+        if (clean.isEmpty()) return true
+        val builtInMatch = TaskCategory.entries.any {
+            it.label.equals(clean, ignoreCase = true) ||
+                strings.categoryLabel(it).equals(clean, ignoreCase = true)
+        }
+        val customMatch = settings.customCategories.any { it.equals(clean, ignoreCase = true) }
+        return builtInMatch || customMatch
+    }
+
+    fun addCustomCategory(name: String): Boolean {
+        val clean = name.trim()
+        if (clean.isEmpty() || categoryExists(clean)) return false
+        onSettingsChange(settings.copy(customCategories = settings.customCategories + clean))
+        return true
+    }
+
+    fun removeCustomCategory(name: String) {
+        val nextCategories = settings.customCategories.filterNot { it.equals(name, ignoreCase = true) }
+        val nextDefaultCustom = if (settings.defaultCustomCategory.equals(name, ignoreCase = true)) {
+            ""
+        } else {
+            settings.defaultCustomCategory
+        }
+        onSettingsChange(
+            settings.copy(
+                customCategories = nextCategories,
+                defaultCustomCategory = nextDefaultCustom
+            )
+        )
+        val hasAffected = tasks.any { it.customCategoryName.equals(name, ignoreCase = true) }
+        if (hasAffected) {
+            updateTasks(
+                tasks.map { task ->
+                    if (task.customCategoryName.equals(name, ignoreCase = true)) {
+                        task.copy(customCategoryName = "", category = TaskCategory.PERSONAL)
+                    } else {
+                        task
+                    }
+                }
+            )
+        }
     }
 
     fun syncAllAlarms(enabled: Boolean, currentStrings: AppStrings, currentTasks: List<TaskItem>) {
@@ -322,6 +369,8 @@ fun TaskPlannerApp(
                     )
                 }
             },
+            onAddCategory = { addCustomCategory(it) },
+            onRemoveCategory = { removeCustomCategory(it) },
             onClearCompleted = {
                 val removed = tasks.filter { it.isDone }
                 if (removed.isNotEmpty()) {
@@ -374,6 +423,7 @@ fun TaskPlannerApp(
                     task.note.lowercase().contains(q) ||
                     task.category.label.lowercase().contains(q) ||
                     strings.categoryLabel(task.category).lowercase().contains(q) ||
+                    task.customCategoryName.lowercase().contains(q) ||
                     task.subTasks.any { it.title.lowercase().contains(q) }
             }
             .sortedWith(
@@ -523,18 +573,24 @@ fun TaskPlannerApp(
                 }
             }
 
-            Row(
+            FlowRow(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
                     .padding(bottom = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 TaskFilter.entries.forEach { filter ->
                     FilterChip(
                         selected = selectedFilter == filter,
                         onClick = { selectedFilter = filter },
-                        label = { Text(filter.label(strings)) }
+                        label = {
+                            Text(
+                                text = filter.label(strings),
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
                     )
                 }
             }
@@ -637,11 +693,14 @@ fun TaskPlannerApp(
         TaskEditorDialog(
             initial = editingTask,
             strings = strings,
+            customCategories = settings.customCategories,
             defaultPriority = settings.defaultPriority,
             defaultCategory = settings.defaultCategory,
+            defaultCustomCategory = settings.defaultCustomCategory,
             notificationsEnabled = settings.notificationsEnabled,
+            onCreateCategory = { addCustomCategory(it) },
             onDismiss = { showEditor = false },
-            onSave = { title, note, priority, category, dueDateKey, reminderAtMillis, subTasks ->
+            onSave = { title, note, priority, category, customCategoryName, dueDateKey, reminderAtMillis, subTasks ->
                 val cleanTitle = title.trim()
                 if (cleanTitle.isNotEmpty()) {
                     if (settings.notificationsEnabled && reminderAtMillis != null && reminderAtMillis > System.currentTimeMillis()) {
@@ -654,6 +713,7 @@ fun TaskPlannerApp(
                             note = note.trim(),
                             priority = priority,
                             category = category,
+                            customCategoryName = customCategoryName,
                             dueDateKey = dueDateKey,
                             reminderAtMillis = reminderAtMillis,
                             subTasks = subTasks
@@ -664,6 +724,7 @@ fun TaskPlannerApp(
                             note = note.trim(),
                             priority = priority,
                             category = category,
+                            customCategoryName = customCategoryName,
                             dueDateKey = dueDateKey,
                             reminderAtMillis = reminderAtMillis,
                             subTasks = subTasks
@@ -742,15 +803,18 @@ private fun PomodoroBanner(
                         text = taskTitle,
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Medium,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
+                Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = formatTimer(remainingSeconds),
-                    style = MaterialTheme.typography.titleLarge,
+                    style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
+                    softWrap = false
                 )
             }
             Spacer(modifier = Modifier.height(8.dp))
@@ -787,6 +851,7 @@ private fun PomodoroBanner(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TaskCard(
     task: TaskItem,
@@ -842,7 +907,7 @@ private fun TaskCard(
                         textDecoration = if (task.isDone) TextDecoration.LineThrough else TextDecoration.None,
                         color = if (task.isDone) MaterialTheme.colorScheme.onSurfaceVariant
                         else MaterialTheme.colorScheme.onSurface,
-                        maxLines = 2,
+                        maxLines = 3,
                         overflow = TextOverflow.Ellipsis
                     )
                     if (task.note.isNotBlank()) {
@@ -851,17 +916,20 @@ private fun TaskCard(
                             text = task.note,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 2,
+                            maxLines = 3,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
                     Spacer(modifier = Modifier.height(8.dp))
-                    Row(
-                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        TagPill(text = strings.categoryLabel(task.category))
+                        TagPill(
+                            text = if (task.customCategoryName.isNotBlank()) task.customCategoryName
+                            else strings.categoryLabel(task.category)
+                        )
                         TagPill(text = strings.priorityLabel(task.priority), dotColor = priorityColor)
                         if (task.dueDateKey.isNotBlank()) {
                             TagPill(text = strings.formatDueLabel(task.dueDateKey))
@@ -1000,21 +1068,27 @@ private fun TagPill(
             Text(
                 text = text,
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TaskEditorDialog(
     initial: TaskItem?,
     strings: AppStrings,
+    customCategories: List<String>,
     defaultPriority: TaskPriority,
     defaultCategory: TaskCategory,
+    defaultCustomCategory: String,
     notificationsEnabled: Boolean,
+    onCreateCategory: (String) -> Boolean,
     onDismiss: () -> Unit,
-    onSave: (String, String, TaskPriority, TaskCategory, String, Long?, List<SubTask>) -> Unit
+    onSave: (String, String, TaskPriority, TaskCategory, String, String, Long?, List<SubTask>) -> Unit
 ) {
     var title by remember(initial) { mutableStateOf(initial?.title.orEmpty()) }
     var note by remember(initial) { mutableStateOf(initial?.note.orEmpty()) }
@@ -1024,6 +1098,12 @@ private fun TaskEditorDialog(
     var category by remember(initial, defaultCategory) {
         mutableStateOf(initial?.category ?: defaultCategory)
     }
+    var customCategoryName by remember(initial, defaultCustomCategory) {
+        mutableStateOf(initial?.customCategoryName ?: defaultCustomCategory)
+    }
+    var showNewCategoryInput by remember { mutableStateOf(false) }
+    var newCategoryName by remember { mutableStateOf("") }
+    var newCategoryError by remember { mutableStateOf<String?>(null) }
     var dueDateKey by remember(initial) {
         mutableStateOf(initial?.dueDateKey ?: TaskRepository.dateKeyWithOffset(0))
     }
@@ -1052,6 +1132,10 @@ private fun TaskEditorDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp),
         title = {
             Text(if (initial == null) strings.newTaskTitle else strings.editTaskTitle)
         },
@@ -1075,54 +1159,158 @@ private fun TaskEditorDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
                 Text(strings.priorityLabel, style = MaterialTheme.typography.labelMedium)
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     TaskPriority.entries.forEach { p ->
                         FilterChip(
                             selected = priority == p,
                             onClick = { priority = p },
-                            label = { Text(strings.priorityLabel(p)) }
+                            label = {
+                                Text(
+                                    text = strings.priorityLabel(p),
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
                         )
                     }
                 }
                 Text(strings.categoryLabel, style = MaterialTheme.typography.labelMedium)
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     TaskCategory.entries.forEach { c ->
                         FilterChip(
-                            selected = category == c,
-                            onClick = { category = c },
-                            label = { Text(strings.categoryLabel(c)) }
+                            selected = customCategoryName.isBlank() && category == c,
+                            onClick = {
+                                category = c
+                                customCategoryName = ""
+                            },
+                            label = {
+                                Text(
+                                    text = strings.categoryLabel(c),
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+                        )
+                    }
+                    customCategories.forEach { customName ->
+                        FilterChip(
+                            selected = customCategoryName.equals(customName, ignoreCase = true),
+                            onClick = { customCategoryName = customName },
+                            label = {
+                                Text(
+                                    text = customName,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        )
+                    }
+                    IconButton(
+                        onClick = {
+                            showNewCategoryInput = !showNewCategoryInput
+                            newCategoryError = null
+                        },
+                        modifier = Modifier.size(32.dp)
+                    ) {
+                        Icon(
+                            imageVector = if (showNewCategoryInput) Icons.Default.Close else Icons.Default.Add,
+                            contentDescription = strings.addCategoryContentDescription
                         )
                     }
                 }
+                AnimatedVisibility(visible = showNewCategoryInput) {
+                    Column {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            OutlinedTextField(
+                                value = newCategoryName,
+                                onValueChange = {
+                                    newCategoryName = it
+                                    newCategoryError = null
+                                },
+                                placeholder = { Text(strings.newCategoryPlaceholder) },
+                                singleLine = true,
+                                isError = newCategoryError != null,
+                                modifier = Modifier.weight(1f)
+                            )
+                            IconButton(
+                                onClick = {
+                                    val clean = newCategoryName.trim()
+                                    if (clean.isNotEmpty()) {
+                                        if (onCreateCategory(clean)) {
+                                            customCategoryName = clean
+                                            newCategoryName = ""
+                                            newCategoryError = null
+                                            showNewCategoryInput = false
+                                        } else {
+                                            newCategoryError = strings.categoryExistsError
+                                        }
+                                    }
+                                }
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Add,
+                                    contentDescription = strings.addCategoryContentDescription
+                                )
+                            }
+                        }
+                        if (newCategoryError != null) {
+                            Text(
+                                text = newCategoryError.orEmpty(),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
+                    }
+                }
                 Text(strings.dueLabel, style = MaterialTheme.typography.labelMedium)
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     dueOptions.forEach { (label, key) ->
                         FilterChip(
                             selected = dueDateKey == key,
                             onClick = { dueDateKey = key },
-                            label = { Text(label) }
+                            label = {
+                                Text(
+                                    text = label,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
                         )
                     }
                 }
                 Text(strings.reminderLabel, style = MaterialTheme.typography.labelMedium)
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     reminderOptions.forEach { (label, millis) ->
                         FilterChip(
                             selected = reminderAtMillis == millis,
                             onClick = { reminderAtMillis = millis },
-                            label = { Text(label) }
+                            label = {
+                                Text(
+                                    text = label,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
                         )
                     }
                 }
@@ -1197,7 +1385,7 @@ private fun TaskEditorDialog(
                     val finalSubTasks = if (newSubTaskTitle.trim().isNotEmpty()) {
                         subTasks + SubTask(title = newSubTaskTitle.trim())
                     } else subTasks
-                    onSave(title, note, priority, category, dueDateKey, reminderAtMillis, finalSubTasks)
+                    onSave(title, note, priority, category, customCategoryName, dueDateKey, reminderAtMillis, finalSubTasks)
                 },
                 enabled = title.trim().isNotEmpty()
             ) {

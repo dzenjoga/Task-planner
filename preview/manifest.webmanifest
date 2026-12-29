@@ -1,9 +1,9 @@
 {
-  "name": "Планировщик задач",
-  "short_name": "Планировщик",
+  "name": "GTD — Getting Things Done",
+  "short_name": "GTD",
   "start_url": "./index.html",
   "display": "standalone",
   "background_color": "#F8FAFC",
   "theme_color": "#2563EB",
-  "description": "Компактный планировщик задач в стиле Material 3"
+  "description": "Компактный GTD-планировщик задач в стиле Material 3"
 }

@@ -1,21 +1,27 @@
 package com.example.taskplanner.ui
 
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteSweep
+import androidx.compose.material.icons.filled.Label
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Palette
@@ -28,15 +34,18 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -52,7 +61,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import com.example.taskplanner.data.AppLanguage
 import com.example.taskplanner.data.AppSettings
 import com.example.taskplanner.data.SettingsRepository
@@ -61,7 +72,7 @@ import com.example.taskplanner.data.TaskPriority
 import com.example.taskplanner.data.ThemeMode
 import com.example.taskplanner.i18n.AppStrings
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(
     settings: AppSettings,
@@ -71,10 +82,14 @@ fun SettingsScreen(
     onBack: () -> Unit,
     onSettingsChange: (AppSettings) -> Unit,
     onTestNotification: () -> Unit,
+    onAddCategory: (String) -> Boolean,
+    onRemoveCategory: (String) -> Unit,
     onClearCompleted: () -> Unit,
     onResetSettings: () -> Unit
 ) {
     var confirmClearDialog by remember { mutableStateOf(false) }
+    var newCategoryText by remember { mutableStateOf("") }
+    var categoryError by remember { mutableStateOf<String?>(null) }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -110,15 +125,22 @@ fun SettingsScreen(
                 icon = Icons.Default.Language,
                 title = strings.sectionLanguage
             ) {
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     AppLanguage.entries.forEach { lang ->
                         FilterChip(
                             selected = settings.language == lang,
                             onClick = { onSettingsChange(settings.copy(language = lang)) },
-                            label = { Text(lang.nativeLabel) }
+                            label = {
+                                Text(
+                                    text = lang.nativeLabel,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
                         )
                     }
                 }
@@ -128,15 +150,22 @@ fun SettingsScreen(
                 icon = Icons.Default.Palette,
                 title = strings.sectionAppearance
             ) {
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     ThemeMode.entries.forEach { mode ->
                         FilterChip(
                             selected = settings.themeMode == mode,
                             onClick = { onSettingsChange(settings.copy(themeMode = mode)) },
-                            label = { Text(strings.themeLabel(mode)) }
+                            label = {
+                                Text(
+                                    text = strings.themeLabel(mode),
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
                         )
                     }
                 }
@@ -152,15 +181,22 @@ fun SettingsScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(modifier = Modifier.height(8.dp))
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     SettingsRepository.ALLOWED_POMODORO_MINUTES.forEach { mins ->
                         FilterChip(
                             selected = settings.pomodoroMinutes == mins,
                             onClick = { onSettingsChange(settings.copy(pomodoroMinutes = mins)) },
-                            label = { Text(strings.minutesShort(mins)) }
+                            label = {
+                                Text(
+                                    text = strings.minutesShort(mins),
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
                         )
                     }
                 }
@@ -200,9 +236,14 @@ fun SettingsScreen(
                     onClick = onTestNotification,
                     enabled = settings.notificationsEnabled,
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp)
+                    shape = RoundedCornerShape(12.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
                 ) {
-                    Text(strings.testNotification)
+                    Text(
+                        text = strings.testNotification,
+                        textAlign = TextAlign.Center,
+                        maxLines = 2
+                    )
                 }
             }
 
@@ -216,15 +257,22 @@ fun SettingsScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(modifier = Modifier.height(4.dp))
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     TaskPriority.entries.forEach { priority ->
                         FilterChip(
                             selected = settings.defaultPriority == priority,
                             onClick = { onSettingsChange(settings.copy(defaultPriority = priority)) },
-                            label = { Text(strings.priorityLabel(priority)) }
+                            label = {
+                                Text(
+                                    text = strings.priorityLabel(priority),
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
                         )
                     }
                 }
@@ -236,15 +284,46 @@ fun SettingsScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(modifier = Modifier.height(4.dp))
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     TaskCategory.entries.forEach { category ->
                         FilterChip(
-                            selected = settings.defaultCategory == category,
-                            onClick = { onSettingsChange(settings.copy(defaultCategory = category)) },
-                            label = { Text(strings.categoryLabel(category)) }
+                            selected = settings.defaultCustomCategory.isBlank() && settings.defaultCategory == category,
+                            onClick = {
+                                onSettingsChange(
+                                    settings.copy(
+                                        defaultCategory = category,
+                                        defaultCustomCategory = ""
+                                    )
+                                )
+                            },
+                            label = {
+                                Text(
+                                    text = strings.categoryLabel(category),
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+                        )
+                    }
+                    settings.customCategories.forEach { customName ->
+                        FilterChip(
+                            selected = settings.defaultCustomCategory.equals(customName, ignoreCase = true),
+                            onClick = {
+                                onSettingsChange(
+                                    settings.copy(defaultCustomCategory = customName)
+                                )
+                            },
+                            label = {
+                                Text(
+                                    text = customName,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         )
                     }
                 }
@@ -281,6 +360,124 @@ fun SettingsScreen(
             }
 
             SettingsCard(
+                icon = Icons.Default.Label,
+                title = strings.sectionCategories
+            ) {
+                Text(
+                    text = strings.builtInCategoriesHint,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    TaskCategory.entries.forEach { cat ->
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant
+                        ) {
+                            Text(
+                                text = strings.categoryLabel(cat),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                softWrap = false,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                            )
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(10.dp))
+                if (settings.customCategories.isEmpty()) {
+                    Text(
+                        text = strings.customCategoriesEmptyHint,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        settings.customCategories.forEach { customName ->
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = MaterialTheme.colorScheme.primaryContainer
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(start = 12.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        text = customName,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    IconButton(onClick = { onRemoveCategory(customName) }) {
+                                        Icon(
+                                            imageVector = Icons.Default.Close,
+                                            contentDescription = strings.removeCategoryContentDescription,
+                                            tint = MaterialTheme.colorScheme.onPrimaryContainer
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedTextField(
+                        value = newCategoryText,
+                        onValueChange = {
+                            newCategoryText = it
+                            categoryError = null
+                        },
+                        placeholder = { Text(strings.newCategoryPlaceholder) },
+                        singleLine = true,
+                        isError = categoryError != null,
+                        modifier = Modifier.weight(1f)
+                    )
+                    FilledIconButton(
+                        onClick = {
+                            val clean = newCategoryText.trim()
+                            if (clean.isNotEmpty()) {
+                                if (onAddCategory(clean)) {
+                                    newCategoryText = ""
+                                    categoryError = null
+                                } else {
+                                    categoryError = strings.categoryExistsError
+                                }
+                            }
+                        },
+                        enabled = newCategoryText.trim().isNotEmpty(),
+                        modifier = Modifier.size(48.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Add,
+                            contentDescription = strings.addCategoryContentDescription
+                        )
+                    }
+                }
+                if (categoryError != null) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = categoryError.orEmpty(),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            }
+
+            SettingsCard(
                 icon = Icons.Default.DeleteSweep,
                 title = strings.sectionData
             ) {
@@ -288,11 +485,14 @@ fun SettingsScreen(
                     onClick = { confirmClearDialog = true },
                     enabled = completedCount > 0,
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp)
+                    shape = RoundedCornerShape(12.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
                 ) {
                     Text(
                         text = if (completedCount > 0) "${strings.clearCompleted} ($completedCount)"
-                        else strings.noCompletedTasks
+                        else strings.noCompletedTasks,
+                        textAlign = TextAlign.Center,
+                        maxLines = 2
                     )
                 }
                 Spacer(modifier = Modifier.height(8.dp))
@@ -300,6 +500,7 @@ fun SettingsScreen(
                     onClick = onResetSettings,
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                     colors = ButtonDefaults.outlinedButtonColors(
                         contentColor = MaterialTheme.colorScheme.error
                     )
@@ -309,12 +510,16 @@ fun SettingsScreen(
                         contentDescription = null
                     )
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text(strings.resetSettings)
+                    Text(
+                        text = strings.resetSettings,
+                        textAlign = TextAlign.Center,
+                        maxLines = 2
+                    )
                 }
             }
 
             Text(
-                text = strings.versionLabel("1.0.0"),
+                text = strings.versionLabel("1.1.0"),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
@@ -328,6 +533,10 @@ fun SettingsScreen(
     if (confirmClearDialog) {
         AlertDialog(
             onDismissRequest = { confirmClearDialog = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp),
             title = { Text(strings.clearCompletedConfirmTitle) },
             text = { Text(strings.clearCompletedConfirmBody(completedCount)) },
             confirmButton = {

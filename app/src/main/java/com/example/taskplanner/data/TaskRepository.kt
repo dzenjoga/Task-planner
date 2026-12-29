@@ -50,6 +50,7 @@ class TaskRepository(context: Context) {
                             category = TaskCategory.entries.firstOrNull {
                                 it.name == obj.optString("category")
                             } ?: TaskCategory.PERSONAL,
+                            customCategoryName = obj.optString("customCategoryName"),
                             dueDateKey = obj.optString("dueDateKey"),
                             reminderAtMillis = if (reminderVal > 0L) reminderVal else null,
                             subTasks = subTasks,
@@ -80,6 +81,7 @@ class TaskRepository(context: Context) {
                 .put("note", task.note)
                 .put("priority", task.priority.name)
                 .put("category", task.category.name)
+                .put("customCategoryName", task.customCategoryName)
                 .put("dueDateKey", task.dueDateKey)
                 .put("reminderAtMillis", task.reminderAtMillis ?: -1L)
                 .put("subTasks", subArray)

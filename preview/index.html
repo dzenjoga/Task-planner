@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#2563EB" />
   <link rel="manifest" href="./manifest.webmanifest" />
-  <title>Планировщик — превью Android-приложения</title>
+  <title>GTD — превью Android-приложения (S22 360px)</title>
   <style>
     :root {
       --bg: #F8FAFC;
@@ -77,7 +77,7 @@
 
     .phone {
       width: 100%;
-      max-width: 420px;
+      max-width: 360px;
       min-height: 100vh;
       background: var(--bg);
       position: relative;
@@ -214,8 +214,8 @@
 
     .filters {
       display: flex;
-      gap: 8px;
-      overflow-x: auto;
+      flex-wrap: wrap;
+      gap: 6px;
       padding-bottom: 10px;
       margin-bottom: 6px;
     }
@@ -334,7 +334,7 @@
 
     .fab {
       position: fixed;
-      right: max(18px, calc(50% - 192px));
+      right: max(16px, calc(50% - 164px));
       bottom: 22px;
       width: 56px;
       height: 56px;
@@ -376,7 +376,7 @@
     }
     .modal {
       width: 100%;
-      max-width: 380px;
+      max-width: 344px;
       max-height: 90vh;
       overflow-y: auto;
       background: var(--surface);
@@ -493,6 +493,17 @@
     .toggle input:checked + .slider { background: var(--primary); }
     .toggle input:checked + .slider::before { transform: translateX(20px); }
     .divider { height: 1px; background: var(--border); margin: 12px 0; }
+    .custom-cat-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: var(--primary-container);
+      color: var(--on-primary-container);
+      border-radius: 12px;
+      padding: 4px 6px 4px 12px;
+      font-size: 13.5px;
+      margin-bottom: 6px;
+    }
     .version-foot {
       text-align: center;
       font-size: 12px;
@@ -508,7 +519,7 @@
     <div id="mainView" style="display:flex;flex-direction:column;flex:1;">
       <header>
         <div>
-          <h1 id="appTitle">Планировщик</h1>
+          <h1 id="appTitle">GTD</h1>
           <div class="subtitle" id="subtitle">Выполнено 0 из 0</div>
         </div>
         <div style="display:flex;gap:4px;">
@@ -577,6 +588,11 @@
 
       <div class="label" id="lblCategory">Категория</div>
       <div class="row-chips" id="fCategory"></div>
+      <div class="sub-add-row hidden" id="fNewCatRow" style="margin-bottom:6px;">
+        <input type="text" id="fNewCat" class="field" placeholder="Новая категория" />
+        <button class="mini-btn" id="addModalCatBtn" type="button">+</button>
+      </div>
+      <div id="fNewCatError" style="font-size:12px;color:var(--danger);margin-bottom:6px;"></div>
 
       <div class="label" id="lblDue">Срок</div>
       <div class="row-chips" id="fDue"></div>
@@ -619,7 +635,7 @@
 
     const I18N = {
       ru: {
-        appTitle: "Планировщик",
+        appTitle: "GTD",
         noTasksYet: "Пока нет задач",
         completed: (d, t) => `Выполнено ${d} из ${t}`,
         searchPlaceholder: "Поиск по задачам, подзадачам или категориям",
@@ -666,10 +682,15 @@
         clearedDone: c => `Удалено выполненных задач: ${c}`,
         resetSettings: "Сбросить настройки",
         resetDone: "Настройки сброшены",
-        version: v => `Версия ${v}`
+        version: v => `Версия ${v}`,
+        secCategories: "🏷 Категории",
+        builtInHint: "Встроенные категории переводятся автоматически с языком.",
+        customCatsEmpty: "Своих категорий пока нет — добавьте первую ниже.",
+        newCatPh: "Новая категория",
+        catExists: "Такая категория уже существует"
       },
       en: {
-        appTitle: "Task Planner",
+        appTitle: "GTD",
         noTasksYet: "No tasks yet",
         completed: (d, t) => `${d} of ${t} completed`,
         searchPlaceholder: "Search tasks, subtasks, or categories",
@@ -716,10 +737,15 @@
         clearedDone: c => `Deleted completed tasks: ${c}`,
         resetSettings: "Reset settings",
         resetDone: "Settings reset to defaults",
-        version: v => `Version ${v}`
+        version: v => `Version ${v}`,
+        secCategories: "🏷 Categories",
+        builtInHint: "Built-in categories translate automatically with language.",
+        customCatsEmpty: "No custom categories yet — add one below.",
+        newCatPh: "New category",
+        catExists: "This category already exists"
       },
       es: {
-        appTitle: "Planificador",
+        appTitle: "GTD",
         noTasksYet: "Aún no hay tareas",
         completed: (d, t) => `${d} de ${t} completadas`,
         searchPlaceholder: "Buscar tareas, subtareas o categorías",
@@ -766,7 +792,12 @@
         clearedDone: c => `Tareas completadas eliminadas: ${c}`,
         resetSettings: "Restablecer ajustes",
         resetDone: "Ajustes restablecidos",
-        version: v => `Versión ${v}`
+        version: v => `Versión ${v}`,
+        secCategories: "🏷 Categorías",
+        builtInHint: "Las categorías integradas se traducen con el idioma.",
+        customCatsEmpty: "Aún no hay categorías propias: añade una abajo.",
+        newCatPh: "Nueva categoría",
+        catExists: "Esta categoría ya existe"
       }
     };
 
@@ -777,8 +808,34 @@
       notificationsEnabled: true,
       showProgressCard: true,
       defaultPriority: "MEDIUM",
-      defaultCategory: "PERSONAL"
+      defaultCategory: "PERSONAL",
+      defaultCustomCategory: "",
+      customCategories: []
     };
+
+    function categoryExists(name) {
+      const clean = name.trim().toLowerCase();
+      if (!clean) return true;
+      const s = t();
+      const builtIn = CATEGORY_KEYS.some(k => k.toLowerCase() === clean || (s.categories[k] || "").toLowerCase() === clean);
+      const custom = (settings.customCategories || []).some(c => c.toLowerCase() === clean);
+      return builtIn || custom;
+    }
+
+    function addCustomCategory(name) {
+      const clean = name.trim();
+      if (!clean || categoryExists(clean)) return false;
+      saveSettings({ ...settings, customCategories: [...(settings.customCategories || []), clean] });
+      return true;
+    }
+
+    function removeCustomCategory(name) {
+      const nextCats = (settings.customCategories || []).filter(c => c.toLowerCase() !== name.toLowerCase());
+      const nextDefCustom = (settings.defaultCustomCategory || "").toLowerCase() === name.toLowerCase() ? "" : (settings.defaultCustomCategory || "");
+      tasks = tasks.map(x => (x.customCategory || "").toLowerCase() === name.toLowerCase() ? { ...x, customCategory: "", category: "PERSONAL" } : x);
+      localStorage.setItem(TASKS_KEY, JSON.stringify(tasks));
+      saveSettings({ ...settings, customCategories: nextCats, defaultCustomCategory: nextDefCustom });
+    }
 
     function loadSettings() {
       try {
@@ -931,6 +988,7 @@
     let editingId = null;
     let draftPriority = settings.defaultPriority;
     let draftCategory = settings.defaultCategory;
+    let draftCustomCategory = settings.defaultCustomCategory || "";
     let draftDue = dateOffset(0);
     let draftReminder = null;
     let draftSubTasks = [];
@@ -1035,7 +1093,7 @@
           if (filter === "DONE") return x.done;
           return true;
         })
-        .filter(x => !q || x.title.toLowerCase().includes(q) || (x.note || "").toLowerCase().includes(q) || (s.categories[x.category] || "").toLowerCase().includes(q) || (x.subTasks || []).some(sub => sub.title.toLowerCase().includes(q)))
+        .filter(x => !q || x.title.toLowerCase().includes(q) || (x.note || "").toLowerCase().includes(q) || (s.categories[x.category] || "").toLowerCase().includes(q) || (x.customCategory || "").toLowerCase().includes(q) || (x.subTasks || []).some(sub => sub.title.toLowerCase().includes(q)))
         .sort((a, b) => {
           if (a.done !== b.done) return a.done ? 1 : -1;
           const pa = PRIORITY_ORDER[a.priority] ?? 1;
@@ -1081,7 +1139,7 @@
 
         const tags = document.createElement("div");
         tags.className = "tags";
-        tags.innerHTML = `<span class="tag">${esc(s.categories[task.category] || task.category)}</span>` +
+        tags.innerHTML = `<span class="tag">${esc(task.customCategory || s.categories[task.category] || task.category)}</span>` +
           `<span class="tag"><span class="dot" style="background:${color}"></span>${s.priorities[task.priority] || ""}</span>` +
           (task.due ? `<span class="tag">${formatDue(task.due)}</span>` : "") +
           (task.reminderAt ? `<span class="tag">🔔 ${formatReminder(task.reminderAt)}</span>` : "") +
@@ -1189,13 +1247,24 @@
           </div>
         </div>
         <div class="settings-card">
+          <h3>${s.secCategories}</h3>
+          <p class="settings-hint">${s.builtInHint}</p>
+          <div class="row-chips" id="setBuiltInCats"></div>
+          <div id="setCustomCatsList" style="margin:8px 0;"></div>
+          <div class="sub-add-row">
+            <input type="text" id="setNewCatInput" class="field" placeholder="${s.newCatPh}" />
+            <button class="mini-btn" id="setAddCatBtn" type="button">+</button>
+          </div>
+          <div id="setCatError" style="font-size:12px;color:var(--danger);margin-top:4px;"></div>
+        </div>
+        <div class="settings-card">
           <h3>${s.secData}</h3>
           <button class="btn-outline" id="setClearDoneBtn" ${doneCount ? "" : "disabled"}>
             ${doneCount ? s.clearDone(doneCount) : s.noDone}
           </button>
           <button class="btn-outline danger" id="setResetBtn">${s.resetSettings}</button>
         </div>
-        <div class="version-foot">${s.version("1.0.0")}</div>
+        <div class="version-foot">${s.version("1.1.0")}</div>
       `;
 
       const langRow = document.getElementById("setLangRow");
@@ -1237,11 +1306,55 @@
       const defCatRow = document.getElementById("setDefCatRow");
       CATEGORY_KEYS.forEach(c => {
         const b = document.createElement("button");
-        b.className = "chip" + (settings.defaultCategory === c ? " active" : "");
+        b.className = "chip" + (!settings.defaultCustomCategory && settings.defaultCategory === c ? " active" : "");
         b.textContent = s.categories[c];
-        b.onclick = () => saveSettings({ ...settings, defaultCategory: c });
+        b.onclick = () => saveSettings({ ...settings, defaultCategory: c, defaultCustomCategory: "" });
         defCatRow.appendChild(b);
       });
+      (settings.customCategories || []).forEach(cname => {
+        const b = document.createElement("button");
+        b.className = "chip" + ((settings.defaultCustomCategory || "").toLowerCase() === cname.toLowerCase() ? " active" : "");
+        b.textContent = cname;
+        b.onclick = () => saveSettings({ ...settings, defaultCustomCategory: cname });
+        defCatRow.appendChild(b);
+      });
+
+      const builtInCats = document.getElementById("setBuiltInCats");
+      CATEGORY_KEYS.forEach(c => {
+        const span = document.createElement("span");
+        span.className = "tag";
+        span.textContent = s.categories[c];
+        builtInCats.appendChild(span);
+      });
+      const customCatsList = document.getElementById("setCustomCatsList");
+      if (!(settings.customCategories || []).length) {
+        customCatsList.innerHTML = `<p class="settings-hint">${s.customCatsEmpty}</p>`;
+      } else {
+        (settings.customCategories || []).forEach(cname => {
+          const item = document.createElement("div");
+          item.className = "custom-cat-item";
+          const label = document.createElement("span");
+          label.textContent = cname;
+          const rm = document.createElement("button");
+          rm.className = "icon-btn";
+          rm.textContent = "×";
+          rm.onclick = () => removeCustomCategory(cname);
+          item.append(label, rm);
+          customCatsList.appendChild(item);
+        });
+      }
+      document.getElementById("setAddCatBtn").onclick = () => {
+        const inp = document.getElementById("setNewCatInput");
+        const err = document.getElementById("setCatError");
+        const val = inp.value.trim();
+        if (!val) return;
+        if (addCustomCategory(val)) {
+          inp.value = "";
+          err.textContent = "";
+        } else {
+          err.textContent = s.catExists;
+        }
+      };
 
       document.getElementById("setNotifyChk").onchange = (e) => {
         saveSettings({ ...settings, notificationsEnabled: e.target.checked });
@@ -1291,6 +1404,11 @@
       document.getElementById("fNewSub").value = "";
       draftPriority = task ? task.priority : settings.defaultPriority;
       draftCategory = task ? normalizeCategory(task.category) : settings.defaultCategory;
+      draftCustomCategory = task ? (task.customCategory || "") : (settings.defaultCustomCategory || "");
+      document.getElementById("fNewCatRow").classList.add("hidden");
+      document.getElementById("fNewCat").value = "";
+      document.getElementById("fNewCat").placeholder = s.newCatPh;
+      document.getElementById("fNewCatError").textContent = "";
       draftDue = task ? (task.due || "") : dateOffset(0);
       draftReminder = task ? (task.reminderAt || null) : null;
       draftSubTasks = task ? (task.subTasks || []).map(x => ({ ...x })) : [];
@@ -1315,11 +1433,28 @@
       fc.innerHTML = "";
       CATEGORY_KEYS.forEach(c => {
         const b = document.createElement("button");
-        b.className = "chip" + (draftCategory === c ? " active" : "");
+        b.className = "chip" + (!draftCustomCategory && draftCategory === c ? " active" : "");
         b.textContent = s.categories[c];
-        b.onclick = () => { draftCategory = c; renderModal(); };
+        b.onclick = () => { draftCategory = c; draftCustomCategory = ""; renderModal(); };
         fc.appendChild(b);
       });
+      (settings.customCategories || []).forEach(cname => {
+        const b = document.createElement("button");
+        b.className = "chip" + (draftCustomCategory.toLowerCase() === cname.toLowerCase() ? " active" : "");
+        b.textContent = cname;
+        b.onclick = () => { draftCustomCategory = cname; renderModal(); };
+        fc.appendChild(b);
+      });
+      const addCatChip = document.createElement("button");
+      addCatChip.className = "chip";
+      addCatChip.textContent = "+";
+      addCatChip.onclick = () => {
+        const row = document.getElementById("fNewCatRow");
+        row.classList.toggle("hidden");
+        document.getElementById("fNewCatError").textContent = "";
+        if (!row.classList.contains("hidden")) document.getElementById("fNewCat").focus();
+      };
+      fc.appendChild(addCatChip);
 
       const fd = document.getElementById("fDue");
       fd.innerHTML = "";
@@ -1364,6 +1499,21 @@
       });
     }
 
+    document.getElementById("addModalCatBtn").onclick = () => {
+      const inp = document.getElementById("fNewCat");
+      const err = document.getElementById("fNewCatError");
+      const val = inp.value.trim();
+      if (!val) return;
+      if (addCustomCategory(val)) {
+        draftCustomCategory = val;
+        inp.value = "";
+        err.textContent = "";
+        document.getElementById("fNewCatRow").classList.add("hidden");
+        renderModal();
+      } else {
+        err.textContent = t().catExists;
+      }
+    };
     document.getElementById("addSubBtn").onclick = () => {
       const inp = document.getElementById("fNewSub");
       const val = inp.value.trim();
@@ -1417,9 +1567,9 @@
       const pendingSub = document.getElementById("fNewSub").value.trim();
       if (pendingSub) draftSubTasks.push({ id: crypto.randomUUID(), title: pendingSub, done: false });
       if (editingId) {
-        tasks = tasks.map(x => x.id === editingId ? { ...x, title, note, priority: draftPriority, category: draftCategory, due: draftDue, reminderAt: draftReminder, reminded: false, subTasks: draftSubTasks } : x);
+        tasks = tasks.map(x => x.id === editingId ? { ...x, title, note, priority: draftPriority, category: draftCategory, customCategory: draftCustomCategory, due: draftDue, reminderAt: draftReminder, reminded: false, subTasks: draftSubTasks } : x);
       } else {
-        tasks.push({ id: crypto.randomUUID(), title, note, priority: draftPriority, category: draftCategory, due: draftDue, reminderAt: draftReminder, reminded: false, subTasks: draftSubTasks, done: false, createdAt: Date.now() });
+        tasks.push({ id: crypto.randomUUID(), title, note, priority: draftPriority, category: draftCategory, customCategory: draftCustomCategory, due: draftDue, reminderAt: draftReminder, reminded: false, subTasks: draftSubTasks, done: false, createdAt: Date.now() });
       }
       document.getElementById("modalBackdrop").classList.add("hidden");
       save();

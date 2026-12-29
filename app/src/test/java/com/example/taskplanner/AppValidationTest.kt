@@ -1,0 +1,83 @@
+package com.example.taskplanner
+
+import com.example.taskplanner.data.AppLanguage
+import com.example.taskplanner.data.AppSettings
+import com.example.taskplanner.data.TaskCategory
+import com.example.taskplanner.data.TaskItem
+import com.example.taskplanner.data.TaskPriority
+import com.example.taskplanner.data.ThemeMode
+import com.example.taskplanner.i18n.stringsFor
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class AppValidationTest {
+
+    @Test
+    fun allLanguagesHaveNonBlankStringsAndValidFormatters() {
+        AppLanguage.entries.forEach { lang ->
+            val s = stringsFor(lang)
+            assertEquals(lang.code, s.languageCode)
+            assertTrue("appTitle blank for $lang", s.appTitle.isNotBlank())
+            assertTrue("settingsTitle blank for $lang", s.settingsTitle.isNotBlank())
+            assertTrue("sectionCategories blank for $lang", s.sectionCategories.isNotBlank())
+            assertTrue(s.completedSummary(2, 5).contains("2"))
+            assertTrue(s.completedSummary(2, 5).contains("5"))
+            assertTrue(s.subtasksBadge(1, 3).contains("1/3"))
+            assertTrue(s.minutesShort(25).contains("25"))
+            assertTrue(s.timerFinishedBody(30, "Test").contains("30"))
+            assertTrue(s.timerFinishedBody(30, "Test").contains("Test"))
+            assertTrue(s.pomodoroDoneBody("Focus").contains("Focus"))
+            assertTrue(s.timeIsUp("Sprint").contains("Sprint"))
+            assertTrue(s.clearCompletedConfirmBody(4).contains("4"))
+            assertTrue(s.clearedCompletedSnackbar(4).contains("4"))
+            assertTrue(s.versionLabel("1.1.0").contains("1.1.0"))
+            TaskPriority.entries.forEach { p ->
+                assertTrue(s.priorityLabel(p).isNotBlank())
+            }
+            TaskCategory.entries.forEach { c ->
+                assertTrue(s.categoryLabel(c).isNotBlank())
+            }
+            ThemeMode.entries.forEach { m ->
+                assertTrue(s.themeLabel(m).isNotBlank())
+            }
+        }
+    }
+
+    @Test
+    fun languageFromCodeFallsBackToRussian() {
+        assertEquals(AppLanguage.EN, AppLanguage.fromCode("en"))
+        assertEquals(AppLanguage.ES, AppLanguage.fromCode("ES"))
+        assertEquals(AppLanguage.RU, AppLanguage.fromCode("ru"))
+        assertEquals(AppLanguage.RU, AppLanguage.fromCode("unknown"))
+        assertEquals(AppLanguage.RU, AppLanguage.fromCode(null))
+    }
+
+    @Test
+    fun customCategoryTaskDefaultsAreBackwardsCompatible() {
+        val legacyTask = TaskItem(title = "Legacy")
+        assertEquals("", legacyTask.customCategoryName)
+        assertEquals(TaskCategory.PERSONAL, legacyTask.category)
+
+        val customTask = TaskItem(
+            title = "Workout",
+            category = TaskCategory.PERSONAL,
+            customCategoryName = "Спорт"
+        )
+        assertEquals("Спорт", customTask.customCategoryName)
+    }
+
+    @Test
+    fun defaultSettingsStayStableForInPlaceUpgrade() {
+        val settings = AppSettings()
+        assertEquals(ThemeMode.SYSTEM, settings.themeMode)
+        assertEquals(AppLanguage.RU, settings.language)
+        assertEquals(30, settings.pomodoroMinutes)
+        assertTrue(settings.notificationsEnabled)
+        assertTrue(settings.showProgressCard)
+        assertEquals("", settings.defaultCustomCategory)
+        assertTrue(settings.customCategories.isEmpty())
+        assertFalse(settings.customCategories.contains("Work"))
+    }
+}

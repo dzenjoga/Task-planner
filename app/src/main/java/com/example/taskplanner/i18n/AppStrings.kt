@@ -109,7 +109,15 @@ data class AppStrings(
     val noCompletedTasks: String,
     val resetSettings: String,
     val settingsResetDone: String,
-    val versionLabelFormat: String // e.g. "Версия %s"
+    val versionLabelFormat: String, // e.g. "Версия %s"
+    // Custom categories
+    val sectionCategories: String,
+    val newCategoryPlaceholder: String,
+    val addCategoryContentDescription: String,
+    val removeCategoryContentDescription: String,
+    val builtInCategoriesHint: String,
+    val customCategoriesEmptyHint: String,
+    val categoryExistsError: String
 ) {
     private val locale: Locale
         get() = Locale(languageCode)
@@ -185,7 +193,7 @@ data class AppStrings(
 
 private val RuStrings = AppStrings(
     languageCode = "ru",
-    appTitle = "Планировщик",
+    appTitle = "GTD",
     noTasksYet = "Пока нет задач",
     completedFormat = "Выполнено %d из %d",
     searchContentDescription = "Поиск",
@@ -282,12 +290,19 @@ private val RuStrings = AppStrings(
     noCompletedTasks = "Выполненных задач нет",
     resetSettings = "Сбросить настройки",
     settingsResetDone = "Настройки сброшены",
-    versionLabelFormat = "Версия %s"
+    versionLabelFormat = "Версия %s",
+    sectionCategories = "Категории",
+    newCategoryPlaceholder = "Новая категория",
+    addCategoryContentDescription = "Добавить категорию",
+    removeCategoryContentDescription = "Удалить категорию",
+    builtInCategoriesHint = "Встроенные категории переводятся автоматически вместе с языком приложения.",
+    customCategoriesEmptyHint = "Своих категорий пока нет — добавьте первую ниже.",
+    categoryExistsError = "Такая категория уже существует"
 )
 
 private val EnStrings = AppStrings(
     languageCode = "en",
-    appTitle = "Task Planner",
+    appTitle = "GTD",
     noTasksYet = "No tasks yet",
     completedFormat = "%d of %d completed",
     searchContentDescription = "Search",
@@ -384,12 +399,19 @@ private val EnStrings = AppStrings(
     noCompletedTasks = "No completed tasks",
     resetSettings = "Reset settings",
     settingsResetDone = "Settings reset to defaults",
-    versionLabelFormat = "Version %s"
+    versionLabelFormat = "Version %s",
+    sectionCategories = "Categories",
+    newCategoryPlaceholder = "New category",
+    addCategoryContentDescription = "Add category",
+    removeCategoryContentDescription = "Remove category",
+    builtInCategoriesHint = "Built-in categories translate automatically when you switch language.",
+    customCategoriesEmptyHint = "No custom categories yet — add your first one below.",
+    categoryExistsError = "This category already exists"
 )
 
 private val EsStrings = AppStrings(
     languageCode = "es",
-    appTitle = "Planificador",
+    appTitle = "GTD",
     noTasksYet = "Aún no hay tareas",
     completedFormat = "%d de %d completadas",
     searchContentDescription = "Buscar",
@@ -486,7 +508,14 @@ private val EsStrings = AppStrings(
     noCompletedTasks = "No hay tareas completadas",
     resetSettings = "Restablecer ajustes",
     settingsResetDone = "Ajustes restablecidos",
-    versionLabelFormat = "Versión %s"
+    versionLabelFormat = "Versión %s",
+    sectionCategories = "Categorías",
+    newCategoryPlaceholder = "Nueva categoría",
+    addCategoryContentDescription = "Añadir categoría",
+    removeCategoryContentDescription = "Eliminar categoría",
+    builtInCategoriesHint = "Las categorías integradas se traducen automáticamente al cambiar de idioma.",
+    customCategoriesEmptyHint = "Aún no hay categorías propias: añade la primera abajo.",
+    categoryExistsError = "Esta categoría ya existe"
 )
 
 fun stringsFor(language: AppLanguage): AppStrings = when (language) {

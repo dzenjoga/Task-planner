@@ -27,6 +27,7 @@ data class TaskItem(
     val note: String = "",
     val priority: TaskPriority = TaskPriority.MEDIUM,
     val category: TaskCategory = TaskCategory.PERSONAL,
+    val customCategoryName: String = "",
     val dueDateKey: String = "", // yyyy-MM-dd or empty
     val reminderAtMillis: Long? = null,
     val subTasks: List<SubTask> = emptyList(),
