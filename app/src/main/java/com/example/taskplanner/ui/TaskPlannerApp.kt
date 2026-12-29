@@ -3,6 +3,7 @@ package com.example.taskplanner.ui
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -38,6 +39,7 @@ import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.outlined.Circle
@@ -82,39 +84,58 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import com.example.taskplanner.data.AppSettings
 import com.example.taskplanner.data.SubTask
 import com.example.taskplanner.data.TaskCategory
 import com.example.taskplanner.data.TaskItem
 import com.example.taskplanner.data.TaskPriority
 import com.example.taskplanner.data.TaskRepository
+import com.example.taskplanner.i18n.AppStrings
+import com.example.taskplanner.i18n.stringsFor
 import com.example.taskplanner.notifications.NotificationHelper
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private const val POMODORO_DEFAULT_SECONDS = 30 * 60
 private const val POMODORO_ALARM_KEY = "pomodoro_focus_timer"
 
-private enum class TaskFilter(val label: String) {
-    ALL("Все"),
-    TODAY("Сегодня"),
-    ACTIVE("Активные"),
-    DONE("Готово")
+private enum class TaskFilter {
+    ALL,
+    TODAY,
+    ACTIVE,
+    DONE;
+
+    fun label(strings: AppStrings): String = when (this) {
+        ALL -> strings.filterAll
+        TODAY -> strings.filterToday
+        ACTIVE -> strings.filterActive
+        DONE -> strings.filterDone
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TaskPlannerApp() {
+fun TaskPlannerApp(
+    settings: AppSettings = AppSettings(),
+    onSettingsChange: (AppSettings) -> Unit = {},
+    onResetSettings: () -> AppSettings = { AppSettings() }
+) {
     val context = LocalContext.current
     val repository = remember { TaskRepository(context) }
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    val strings = remember(settings.language) { stringsFor(settings.language) }
+    val defaultPomodoroSeconds = settings.pomodoroMinutes * 60
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { }
 
     fun ensureNotificationPermission() {
-        NotificationHelper.ensureChannel(context)
+        NotificationHelper.ensureChannel(
+            context = context,
+            channelName = strings.notificationChannelName,
+            channelDescription = strings.notificationChannelDescription
+        )
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val granted = ContextCompat.checkSelfPermission(
                 context,
@@ -132,30 +153,79 @@ fun TaskPlannerApp() {
     var searchQuery by remember { mutableStateOf("") }
     var editingTask by remember { mutableStateOf<TaskItem?>(null) }
     var showEditor by remember { mutableStateOf(false) }
+    var showSettings by remember { mutableStateOf(false) }
     var expandedTaskIds by remember { mutableStateOf(setOf<String>()) }
 
-    // 30-minute Pomodoro state
+    // Pomodoro state
     var timerTaskId by remember { mutableStateOf<String?>(null) }
     var timerTaskTitle by remember { mutableStateOf("") }
-    var timerTotalSeconds by remember { mutableIntStateOf(POMODORO_DEFAULT_SECONDS) }
-    var timerRemainingSeconds by remember { mutableIntStateOf(POMODORO_DEFAULT_SECONDS) }
+    var timerTotalSeconds by remember { mutableIntStateOf(defaultPomodoroSeconds) }
+    var timerRemainingSeconds by remember { mutableIntStateOf(defaultPomodoroSeconds) }
     var timerRunning by remember { mutableStateOf(false) }
+
+    LaunchedEffect(defaultPomodoroSeconds) {
+        if (timerTaskId == null && !timerRunning) {
+            timerTotalSeconds = defaultPomodoroSeconds
+            timerRemainingSeconds = defaultPomodoroSeconds
+        }
+    }
+
+    LaunchedEffect(settings.language) {
+        NotificationHelper.ensureChannel(
+            context = context,
+            channelName = strings.notificationChannelName,
+            channelDescription = strings.notificationChannelDescription
+        )
+    }
 
     fun updateTasks(newList: List<TaskItem>) {
         tasks = newList
         repository.saveTasks(newList)
     }
 
-    fun startPomodoroFor(task: TaskItem) {
-        ensureNotificationPermission()
-        if (timerTaskId == task.id) {
-            timerRunning = !timerRunning
-            if (timerRunning) {
+    fun syncAllAlarms(enabled: Boolean, currentStrings: AppStrings, currentTasks: List<TaskItem>) {
+        val now = System.currentTimeMillis()
+        if (!enabled) {
+            currentTasks.forEach { NotificationHelper.cancelAlarm(context, it.id) }
+            NotificationHelper.cancelAlarm(context, POMODORO_ALARM_KEY)
+        } else {
+            ensureNotificationPermission()
+            currentTasks.forEach { task ->
+                val rem = task.reminderAtMillis
+                if (!task.isDone && rem != null && rem > now) {
+                    NotificationHelper.scheduleAlarm(
+                        context = context,
+                        taskId = task.id,
+                        title = currentStrings.reminderNotificationTitle,
+                        body = task.title,
+                        triggerAtMillis = rem
+                    )
+                }
+            }
+            if (timerRunning && timerTaskId != null && timerRemainingSeconds > 0) {
                 NotificationHelper.scheduleAlarm(
                     context = context,
                     taskId = POMODORO_ALARM_KEY,
-                    title = "Таймер завершён",
-                    body = "30 минут по задаче «${task.title}» закончились",
+                    title = currentStrings.timerFinishedTitle,
+                    body = currentStrings.timerFinishedBody(settings.pomodoroMinutes, timerTaskTitle),
+                    triggerAtMillis = now + timerRemainingSeconds * 1000L
+                )
+            }
+        }
+    }
+
+    fun startPomodoroFor(task: TaskItem) {
+        if (settings.notificationsEnabled) {
+            ensureNotificationPermission()
+        }
+        if (timerTaskId == task.id) {
+            timerRunning = !timerRunning
+            if (timerRunning && settings.notificationsEnabled) {
+                NotificationHelper.scheduleAlarm(
+                    context = context,
+                    taskId = POMODORO_ALARM_KEY,
+                    title = strings.timerFinishedTitle,
+                    body = strings.timerFinishedBody(settings.pomodoroMinutes, task.title),
                     triggerAtMillis = System.currentTimeMillis() + timerRemainingSeconds * 1000L
                 )
             } else {
@@ -164,16 +234,18 @@ fun TaskPlannerApp() {
         } else {
             timerTaskId = task.id
             timerTaskTitle = task.title
-            timerTotalSeconds = POMODORO_DEFAULT_SECONDS
-            timerRemainingSeconds = POMODORO_DEFAULT_SECONDS
+            timerTotalSeconds = defaultPomodoroSeconds
+            timerRemainingSeconds = defaultPomodoroSeconds
             timerRunning = true
-            NotificationHelper.scheduleAlarm(
-                context = context,
-                taskId = POMODORO_ALARM_KEY,
-                title = "Таймер завершён",
-                body = "30 минут по задаче «${task.title}» закончились",
-                triggerAtMillis = System.currentTimeMillis() + POMODORO_DEFAULT_SECONDS * 1000L
-            )
+            if (settings.notificationsEnabled) {
+                NotificationHelper.scheduleAlarm(
+                    context = context,
+                    taskId = POMODORO_ALARM_KEY,
+                    title = strings.timerFinishedTitle,
+                    body = strings.timerFinishedBody(settings.pomodoroMinutes, task.title),
+                    triggerAtMillis = System.currentTimeMillis() + defaultPomodoroSeconds * 1000L
+                )
+            }
         }
     }
 
@@ -181,8 +253,8 @@ fun TaskPlannerApp() {
         timerRunning = false
         timerTaskId = null
         timerTaskTitle = ""
-        timerRemainingSeconds = POMODORO_DEFAULT_SECONDS
-        timerTotalSeconds = POMODORO_DEFAULT_SECONDS
+        timerRemainingSeconds = defaultPomodoroSeconds
+        timerTotalSeconds = defaultPomodoroSeconds
         NotificationHelper.cancelAlarm(context, POMODORO_ALARM_KEY)
     }
 
@@ -195,23 +267,89 @@ fun TaskPlannerApp() {
                     val finishedTitle = timerTaskTitle
                     timerRunning = false
                     NotificationHelper.cancelAlarm(context, POMODORO_ALARM_KEY)
-                    NotificationHelper.showNotification(
-                        context = context,
-                        id = 2001,
-                        title = "Помодоро завершён!",
-                        body = "Фокус-сессия по задаче «$finishedTitle» закончена"
-                    )
+                    if (settings.notificationsEnabled) {
+                        NotificationHelper.showNotification(
+                            context = context,
+                            id = 2001,
+                            title = strings.pomodoroDoneTitle,
+                            body = strings.pomodoroDoneBody(finishedTitle)
+                        )
+                    }
                     scope.launch {
                         snackbarHostState.showSnackbar(
-                            message = "Время вышло: «$finishedTitle»",
+                            message = strings.timeIsUp(finishedTitle),
                             duration = SnackbarDuration.Long
                         )
                     }
                     timerTaskId = null
-                    timerRemainingSeconds = POMODORO_DEFAULT_SECONDS
+                    timerRemainingSeconds = defaultPomodoroSeconds
                 }
             }
         }
+    }
+
+    BackHandler(enabled = showSettings) {
+        showSettings = false
+    }
+
+    if (showSettings) {
+        val completedCount = tasks.count { it.isDone }
+        SettingsScreen(
+            settings = settings,
+            strings = strings,
+            completedCount = completedCount,
+            snackbarHostState = snackbarHostState,
+            onBack = { showSettings = false },
+            onSettingsChange = { updated ->
+                val notificationsChanged = updated.notificationsEnabled != settings.notificationsEnabled
+                onSettingsChange(updated)
+                if (notificationsChanged) {
+                    syncAllAlarms(updated.notificationsEnabled, stringsFor(updated.language), tasks)
+                }
+            },
+            onTestNotification = {
+                ensureNotificationPermission()
+                NotificationHelper.showNotification(
+                    context = context,
+                    id = 3001,
+                    title = strings.testNotificationTitle,
+                    body = strings.testNotificationBody
+                )
+                scope.launch {
+                    snackbarHostState.showSnackbar(
+                        message = strings.testNotificationSent,
+                        duration = SnackbarDuration.Short
+                    )
+                }
+            },
+            onClearCompleted = {
+                val removed = tasks.filter { it.isDone }
+                if (removed.isNotEmpty()) {
+                    removed.forEach {
+                        NotificationHelper.cancelAlarm(context, it.id)
+                        if (timerTaskId == it.id) stopPomodoro()
+                    }
+                    updateTasks(tasks.filterNot { it.isDone })
+                    scope.launch {
+                        snackbarHostState.showSnackbar(
+                            message = strings.clearedCompletedSnackbar(removed.size),
+                            duration = SnackbarDuration.Short
+                        )
+                    }
+                }
+            },
+            onResetSettings = {
+                val defaults = onResetSettings()
+                syncAllAlarms(defaults.notificationsEnabled, stringsFor(defaults.language), tasks)
+                scope.launch {
+                    snackbarHostState.showSnackbar(
+                        message = stringsFor(defaults.language).settingsResetDone,
+                        duration = SnackbarDuration.Short
+                    )
+                }
+            }
+        )
+        return
     }
 
     val todayKey = remember { TaskRepository.dateKeyWithOffset(0) }
@@ -219,7 +357,7 @@ fun TaskPlannerApp() {
     val doneCount = tasks.count { it.isDone }
     val progress = if (totalCount == 0) 0f else doneCount.toFloat() / totalCount.toFloat()
 
-    val visibleTasks = remember(tasks, selectedFilter, searchQuery, todayKey) {
+    val visibleTasks = remember(tasks, selectedFilter, searchQuery, todayKey, strings) {
         val q = searchQuery.trim().lowercase()
         tasks
             .filter { task ->
@@ -235,6 +373,7 @@ fun TaskPlannerApp() {
                     task.title.lowercase().contains(q) ||
                     task.note.lowercase().contains(q) ||
                     task.category.label.lowercase().contains(q) ||
+                    strings.categoryLabel(task.category).lowercase().contains(q) ||
                     task.subTasks.any { it.title.lowercase().contains(q) }
             }
             .sortedWith(
@@ -252,10 +391,10 @@ fun TaskPlannerApp() {
             TopAppBar(
                 title = {
                     Column {
-                        Text("Планировщик", fontWeight = FontWeight.Bold)
+                        Text(strings.appTitle, fontWeight = FontWeight.Bold)
                         Text(
-                            text = if (totalCount == 0) "Пока нет задач"
-                            else "Выполнено $doneCount из $totalCount",
+                            text = if (totalCount == 0) strings.noTasksYet
+                            else strings.completedSummary(doneCount, totalCount),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -268,7 +407,13 @@ fun TaskPlannerApp() {
                     }) {
                         Icon(
                             imageVector = if (searchVisible) Icons.Default.Close else Icons.Default.Search,
-                            contentDescription = "Поиск"
+                            contentDescription = strings.searchContentDescription
+                        )
+                    }
+                    IconButton(onClick = { showSettings = true }) {
+                        Icon(
+                            imageVector = Icons.Default.Settings,
+                            contentDescription = strings.settingsContentDescription
                         )
                     }
                 },
@@ -286,7 +431,7 @@ fun TaskPlannerApp() {
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary
             ) {
-                Icon(Icons.Default.Add, contentDescription = "Добавить задачу")
+                Icon(Icons.Default.Add, contentDescription = strings.addTaskContentDescription)
             }
         }
     ) { innerPadding ->
@@ -303,7 +448,7 @@ fun TaskPlannerApp() {
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(bottom = 12.dp),
-                    placeholder = { Text("Поиск по задачам, подзадачам или категориям") },
+                    placeholder = { Text(strings.searchPlaceholder) },
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp)
                 )
@@ -311,6 +456,7 @@ fun TaskPlannerApp() {
 
             AnimatedVisibility(visible = timerTaskId != null) {
                 PomodoroBanner(
+                    strings = strings,
                     taskTitle = timerTaskTitle,
                     remainingSeconds = timerRemainingSeconds,
                     totalSeconds = timerTotalSeconds,
@@ -322,12 +468,12 @@ fun TaskPlannerApp() {
                     onAddFiveMinutes = {
                         timerRemainingSeconds += 5 * 60
                         timerTotalSeconds += 5 * 60
-                        if (timerRunning) {
+                        if (timerRunning && settings.notificationsEnabled) {
                             NotificationHelper.scheduleAlarm(
                                 context = context,
                                 taskId = POMODORO_ALARM_KEY,
-                                title = "Таймер завершён",
-                                body = "Фокус-сессия по задаче «$timerTaskTitle» закончена",
+                                title = strings.timerFinishedTitle,
+                                body = strings.pomodoroDoneBody(timerTaskTitle),
                                 triggerAtMillis = System.currentTimeMillis() + timerRemainingSeconds * 1000L
                             )
                         }
@@ -336,7 +482,7 @@ fun TaskPlannerApp() {
                 )
             }
 
-            if (totalCount > 0) {
+            if (totalCount > 0 && settings.showProgressCard) {
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -353,7 +499,7 @@ fun TaskPlannerApp() {
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "Прогресс дня",
+                                text = strings.progressTitle,
                                 style = MaterialTheme.typography.titleSmall,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer,
                                 fontWeight = FontWeight.SemiBold
@@ -388,7 +534,7 @@ fun TaskPlannerApp() {
                     FilterChip(
                         selected = selectedFilter == filter,
                         onClick = { selectedFilter = filter },
-                        label = { Text(filter.label) }
+                        label = { Text(filter.label(strings)) }
                     )
                 }
             }
@@ -401,8 +547,8 @@ fun TaskPlannerApp() {
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = if (searchQuery.isNotBlank()) "Ничего не найдено"
-                        else "В этом списке пока пусто.\nНажмите «+», чтобы добавить задачу.",
+                        text = if (searchQuery.isNotBlank()) strings.emptySearch
+                        else strings.emptyList,
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -418,10 +564,11 @@ fun TaskPlannerApp() {
                         val isTimerActive = timerTaskId == task.id
                         TaskCard(
                             task = task,
+                            strings = strings,
                             isExpanded = isExpanded,
                             isTimerActive = isTimerActive,
                             timerRunning = isTimerActive && timerRunning,
-                            timerRemainingSeconds = if (isTimerActive) timerRemainingSeconds else POMODORO_DEFAULT_SECONDS,
+                            timerRemainingSeconds = if (isTimerActive) timerRemainingSeconds else defaultPomodoroSeconds,
                             onToggle = {
                                 val nextDone = !task.isDone
                                 if (nextDone) NotificationHelper.cancelAlarm(context, task.id)
@@ -460,18 +607,18 @@ fun TaskPlannerApp() {
                                 updateTasks(tasks.filterNot { it.id == task.id })
                                 scope.launch {
                                     val result = snackbarHostState.showSnackbar(
-                                        message = "Задача удалена",
-                                        actionLabel = "Вернуть",
+                                        message = strings.taskDeleted,
+                                        actionLabel = strings.undo,
                                         duration = SnackbarDuration.Short
                                     )
                                     if (result == SnackbarResult.ActionPerformed) {
                                         updateTasks(tasks + deleted)
                                         val rem = deleted.reminderAtMillis
-                                        if (rem != null && rem > System.currentTimeMillis()) {
+                                        if (settings.notificationsEnabled && rem != null && rem > System.currentTimeMillis()) {
                                             NotificationHelper.scheduleAlarm(
                                                 context,
                                                 deleted.id,
-                                                "Напоминание о задаче",
+                                                strings.reminderNotificationTitle,
                                                 deleted.title,
                                                 rem
                                             )
@@ -489,11 +636,15 @@ fun TaskPlannerApp() {
     if (showEditor) {
         TaskEditorDialog(
             initial = editingTask,
+            strings = strings,
+            defaultPriority = settings.defaultPriority,
+            defaultCategory = settings.defaultCategory,
+            notificationsEnabled = settings.notificationsEnabled,
             onDismiss = { showEditor = false },
             onSave = { title, note, priority, category, dueDateKey, reminderAtMillis, subTasks ->
                 val cleanTitle = title.trim()
                 if (cleanTitle.isNotEmpty()) {
-                    if (reminderAtMillis != null && reminderAtMillis > System.currentTimeMillis()) {
+                    if (settings.notificationsEnabled && reminderAtMillis != null && reminderAtMillis > System.currentTimeMillis()) {
                         ensureNotificationPermission()
                     }
                     val current = editingTask
@@ -524,11 +675,11 @@ fun TaskPlannerApp() {
                         tasks.map { if (it.id == current.id) savedTask else it }
                     }
                     updateTasks(updated)
-                    if (savedTask.reminderAtMillis != null && !savedTask.isDone) {
+                    if (settings.notificationsEnabled && savedTask.reminderAtMillis != null && !savedTask.isDone) {
                         NotificationHelper.scheduleAlarm(
                             context = context,
                             taskId = savedTask.id,
-                            title = "Напоминание о задаче",
+                            title = strings.reminderNotificationTitle,
                             body = savedTask.title,
                             triggerAtMillis = savedTask.reminderAtMillis
                         )
@@ -551,6 +702,7 @@ private fun formatTimer(totalSeconds: Int): String {
 
 @Composable
 private fun PomodoroBanner(
+    strings: AppStrings,
     taskTitle: String,
     remainingSeconds: Int,
     totalSeconds: Int,
@@ -581,7 +733,7 @@ private fun PomodoroBanner(
                 Spacer(modifier = Modifier.width(8.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = if (isRunning) "Фокус (Помодоро)" else "Пауза",
+                        text = if (isRunning) strings.pomodoroFocus else strings.pomodoroPaused,
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.primary,
                         fontWeight = FontWeight.SemiBold
@@ -616,18 +768,18 @@ private fun PomodoroBanner(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 TextButton(onClick = onAddFiveMinutes) {
-                    Text("+5 мин")
+                    Text(strings.addFiveMinutes)
                 }
                 IconButton(onClick = onTogglePause) {
                     Icon(
                         imageVector = if (isRunning) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                        contentDescription = if (isRunning) "Пауза" else "Продолжить"
+                        contentDescription = if (isRunning) strings.pause else strings.resume
                     )
                 }
                 IconButton(onClick = onStop) {
                     Icon(
                         imageVector = Icons.Filled.Stop,
-                        contentDescription = "Остановить"
+                        contentDescription = strings.stop
                     )
                 }
             }
@@ -638,6 +790,7 @@ private fun PomodoroBanner(
 @Composable
 private fun TaskCard(
     task: TaskItem,
+    strings: AppStrings,
     isExpanded: Boolean,
     isTimerActive: Boolean,
     timerRunning: Boolean,
@@ -676,7 +829,7 @@ private fun TaskCard(
                 ) {
                     Icon(
                         imageVector = if (task.isDone) Icons.Filled.CheckCircle else Icons.Outlined.Circle,
-                        contentDescription = "Отметить выполненной",
+                        contentDescription = strings.markDoneContentDescription,
                         tint = if (task.isDone) MaterialTheme.colorScheme.primary else priorityColor
                     )
                 }
@@ -708,14 +861,14 @@ private fun TaskCard(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        TagPill(text = task.category.label)
-                        TagPill(text = task.priority.label, dotColor = priorityColor)
+                        TagPill(text = strings.categoryLabel(task.category))
+                        TagPill(text = strings.priorityLabel(task.priority), dotColor = priorityColor)
                         if (task.dueDateKey.isNotBlank()) {
-                            TagPill(text = TaskRepository.formatDueLabel(task.dueDateKey))
+                            TagPill(text = strings.formatDueLabel(task.dueDateKey))
                         }
                         if (task.reminderAtMillis != null && task.reminderAtMillis > 0L) {
                             TagPill(
-                                text = TaskRepository.formatReminderLabel(task.reminderAtMillis),
+                                text = strings.formatReminderLabel(task.reminderAtMillis),
                                 showBell = true
                             )
                         }
@@ -730,13 +883,13 @@ private fun TaskCard(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
-                                        text = "Подзадачи $subDone/$subTotal",
+                                        text = strings.subtasksBadge(subDone, subTotal),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onPrimaryContainer
                                     )
                                     Icon(
                                         imageVector = if (isExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                                        contentDescription = "Показать подзадачи",
+                                        contentDescription = strings.showSubtasksContentDescription,
                                         modifier = Modifier.size(14.dp),
                                         tint = MaterialTheme.colorScheme.onPrimaryContainer
                                     )
@@ -756,7 +909,7 @@ private fun TaskCard(
                 ) {
                     Icon(
                         imageVector = if (isTimerActive) Icons.Filled.Timer else Icons.Outlined.Timer,
-                        contentDescription = "Таймер 30 минут",
+                        contentDescription = strings.timerContentDescription,
                         tint = if (isTimerActive) MaterialTheme.colorScheme.primary
                         else MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -767,7 +920,7 @@ private fun TaskCard(
                 ) {
                     Icon(
                         imageVector = Icons.Default.DeleteOutline,
-                        contentDescription = "Удалить",
+                        contentDescription = strings.deleteContentDescription,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -856,41 +1009,51 @@ private fun TagPill(
 @Composable
 private fun TaskEditorDialog(
     initial: TaskItem?,
+    strings: AppStrings,
+    defaultPriority: TaskPriority,
+    defaultCategory: TaskCategory,
+    notificationsEnabled: Boolean,
     onDismiss: () -> Unit,
     onSave: (String, String, TaskPriority, TaskCategory, String, Long?, List<SubTask>) -> Unit
 ) {
     var title by remember(initial) { mutableStateOf(initial?.title.orEmpty()) }
     var note by remember(initial) { mutableStateOf(initial?.note.orEmpty()) }
-    var priority by remember(initial) { mutableStateOf(initial?.priority ?: TaskPriority.MEDIUM) }
-    var category by remember(initial) { mutableStateOf(initial?.category ?: TaskCategory.PERSONAL) }
-    var dueDateKey by remember(initial) { mutableStateOf(initial?.dueDateKey ?: TaskRepository.dateKeyWithOffset(0)) }
+    var priority by remember(initial, defaultPriority) {
+        mutableStateOf(initial?.priority ?: defaultPriority)
+    }
+    var category by remember(initial, defaultCategory) {
+        mutableStateOf(initial?.category ?: defaultCategory)
+    }
+    var dueDateKey by remember(initial) {
+        mutableStateOf(initial?.dueDateKey ?: TaskRepository.dateKeyWithOffset(0))
+    }
     var reminderAtMillis by remember(initial) { mutableStateOf(initial?.reminderAtMillis) }
     var subTasks by remember(initial) { mutableStateOf(initial?.subTasks.orEmpty()) }
     var newSubTaskTitle by remember { mutableStateOf("") }
 
-    val dueOptions = remember {
+    val dueOptions = remember(strings) {
         listOf(
-            "Сегодня" to TaskRepository.dateKeyWithOffset(0),
-            "Завтра" to TaskRepository.dateKeyWithOffset(1),
-            "+3 дня" to TaskRepository.dateKeyWithOffset(3),
-            "Без срока" to ""
+            strings.dueToday to TaskRepository.dateKeyWithOffset(0),
+            strings.dueTomorrow to TaskRepository.dateKeyWithOffset(1),
+            strings.duePlusThreeDays to TaskRepository.dateKeyWithOffset(3),
+            strings.dueNone to ""
         )
     }
 
-    val reminderOptions = remember {
+    val reminderOptions = remember(strings) {
         val now = System.currentTimeMillis()
         listOf(
-            "Без" to null,
-            "+1 ч" to (now + 60L * 60L * 1000L),
-            "+3 ч" to (now + 3L * 60L * 60L * 1000L),
-            "Завтра 9:00" to TaskRepository.tomorrowAtNineMillis()
+            strings.reminderNone to null,
+            strings.reminderPlus1h to (now + 60L * 60L * 1000L),
+            strings.reminderPlus3h to (now + 3L * 60L * 60L * 1000L),
+            strings.reminderTomorrow9 to TaskRepository.tomorrowAtNineMillis()
         )
     }
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
-            Text(if (initial == null) "Новая задача" else "Редактировать задачу")
+            Text(if (initial == null) strings.newTaskTitle else strings.editTaskTitle)
         },
         text = {
             Column(
@@ -900,28 +1063,31 @@ private fun TaskEditorDialog(
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it },
-                    label = { Text("Название") },
+                    label = { Text(strings.titleLabel) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
                     value = note,
                     onValueChange = { note = it },
-                    label = { Text("Заметка (необязательно)") },
+                    label = { Text(strings.noteLabel) },
                     maxLines = 3,
                     modifier = Modifier.fillMaxWidth()
                 )
-                Text("Приоритет", style = MaterialTheme.typography.labelMedium)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(strings.priorityLabel, style = MaterialTheme.typography.labelMedium)
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
                     TaskPriority.entries.forEach { p ->
                         FilterChip(
                             selected = priority == p,
                             onClick = { priority = p },
-                            label = { Text(p.label) }
+                            label = { Text(strings.priorityLabel(p)) }
                         )
                     }
                 }
-                Text("Категория", style = MaterialTheme.typography.labelMedium)
+                Text(strings.categoryLabel, style = MaterialTheme.typography.labelMedium)
                 Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -930,11 +1096,11 @@ private fun TaskEditorDialog(
                         FilterChip(
                             selected = category == c,
                             onClick = { category = c },
-                            label = { Text(c.label) }
+                            label = { Text(strings.categoryLabel(c)) }
                         )
                     }
                 }
-                Text("Срок", style = MaterialTheme.typography.labelMedium)
+                Text(strings.dueLabel, style = MaterialTheme.typography.labelMedium)
                 Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -947,7 +1113,7 @@ private fun TaskEditorDialog(
                         )
                     }
                 }
-                Text("Напоминание (уведомление)", style = MaterialTheme.typography.labelMedium)
+                Text(strings.reminderLabel, style = MaterialTheme.typography.labelMedium)
                 Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -962,13 +1128,18 @@ private fun TaskEditorDialog(
                 }
                 if (reminderAtMillis != null) {
                     Text(
-                        text = "Уведомление: ${TaskRepository.formatReminderLabel(reminderAtMillis)}",
+                        text = if (notificationsEnabled) {
+                            "${strings.reminderPrefix}: ${strings.formatReminderLabel(reminderAtMillis)}"
+                        } else {
+                            strings.notificationsDisabledHint
+                        },
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.primary
+                        color = if (notificationsEnabled) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.error
                     )
                 }
 
-                Text("Подзадачи", style = MaterialTheme.typography.labelMedium)
+                Text(strings.subtasksLabel, style = MaterialTheme.typography.labelMedium)
                 subTasks.forEach { sub ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -985,7 +1156,7 @@ private fun TaskEditorDialog(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Close,
-                                contentDescription = "Убрать подзадачу",
+                                contentDescription = strings.removeSubtaskContentDescription,
                                 modifier = Modifier.size(16.dp)
                             )
                         }
@@ -999,7 +1170,7 @@ private fun TaskEditorDialog(
                     OutlinedTextField(
                         value = newSubTaskTitle,
                         onValueChange = { newSubTaskTitle = it },
-                        placeholder = { Text("Добавить подзадачу") },
+                        placeholder = { Text(strings.addSubtaskPlaceholder) },
                         singleLine = true,
                         modifier = Modifier.weight(1f)
                     )
@@ -1012,7 +1183,10 @@ private fun TaskEditorDialog(
                             }
                         }
                     ) {
-                        Icon(Icons.Default.Add, contentDescription = "Добавить подзадачу")
+                        Icon(
+                            imageVector = Icons.Default.Add,
+                            contentDescription = strings.addSubtaskContentDescription
+                        )
                     }
                 }
             }
@@ -1027,12 +1201,12 @@ private fun TaskEditorDialog(
                 },
                 enabled = title.trim().isNotEmpty()
             ) {
-                Text("Сохранить")
+                Text(strings.save)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Отмена")
+                Text(strings.cancel)
             }
         }
     )

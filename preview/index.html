@@ -20,10 +20,11 @@
       --high: #DC2626;
       --med: #D97706;
       --low: #16A34A;
+      --danger: #DC2626;
     }
 
     @media (prefers-color-scheme: dark) {
-      :root {
+      :root:not([data-theme="LIGHT"]) {
         --bg: #0F172A;
         --surface: #1E293B;
         --surface-var: #334155;
@@ -33,7 +34,34 @@
         --text: #F1F5F9;
         --muted: #94A3B8;
         --border: #334155;
+        --danger: #F87171;
       }
+    }
+
+    :root[data-theme="DARK"] {
+      --bg: #0F172A;
+      --surface: #1E293B;
+      --surface-var: #334155;
+      --primary: #60A5FA;
+      --primary-container: #1E3A8A;
+      --on-primary-container: #DBEAFE;
+      --text: #F1F5F9;
+      --muted: #94A3B8;
+      --border: #334155;
+      --danger: #F87171;
+    }
+
+    :root[data-theme="LIGHT"] {
+      --bg: #F8FAFC;
+      --surface: #FFFFFF;
+      --surface-var: #F1F5F9;
+      --primary: #2563EB;
+      --primary-container: #DBEAFE;
+      --on-primary-container: #1E3A8A;
+      --text: #0F172A;
+      --muted: #64748B;
+      --border: #E2E8F0;
+      --danger: #DC2626;
     }
 
     * { box-sizing: border-box; }
@@ -391,56 +419,151 @@
     }
     .btn-text { background: transparent; color: var(--muted); }
     .btn-primary { background: var(--primary); color: #fff; }
+    .btn-outline {
+      width: 100%;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--text);
+      border-radius: 12px;
+      padding: 10px 14px;
+      font: inherit;
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+      margin-top: 8px;
+    }
+    .btn-outline:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-outline.danger { color: var(--danger); border-color: var(--border); }
+
+    /* Settings view */
+    .settings-card {
+      background: var(--surface);
+      border-radius: 18px;
+      padding: 16px;
+      margin-bottom: 12px;
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.06);
+    }
+    .settings-card h3 {
+      margin: 0 0 10px;
+      font-size: 15px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .settings-hint {
+      font-size: 12px;
+      color: var(--muted);
+      margin: 0 0 8px;
+    }
+    .switch-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    .switch-title { font-size: 14px; font-weight: 500; }
+    .switch-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .toggle {
+      position: relative;
+      width: 46px;
+      height: 26px;
+      flex-shrink: 0;
+    }
+    .toggle input { opacity: 0; width: 0; height: 0; }
+    .slider {
+      position: absolute;
+      inset: 0;
+      background: var(--border);
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .slider::before {
+      content: "";
+      position: absolute;
+      width: 20px;
+      height: 20px;
+      left: 3px;
+      top: 3px;
+      background: #fff;
+      border-radius: 50%;
+      transition: transform 0.2s;
+    }
+    .toggle input:checked + .slider { background: var(--primary); }
+    .toggle input:checked + .slider::before { transform: translateX(20px); }
+    .divider { height: 1px; background: var(--border); margin: 12px 0; }
+    .version-foot {
+      text-align: center;
+      font-size: 12px;
+      color: var(--muted);
+      padding: 8px 0 24px;
+    }
   </style>
 </head>
 <body>
   <div class="toast hidden" id="toast"></div>
   <div class="phone">
-    <header>
-      <div>
-        <h1>Планировщик</h1>
-        <div class="subtitle" id="subtitle">Выполнено 0 из 0</div>
-      </div>
-      <div style="display:flex;gap:4px;">
-        <button class="icon-btn" id="notifyBtn" title="Включить уведомления">🔔</button>
-        <button class="icon-btn" id="searchToggle" title="Поиск">🔍</button>
-      </div>
-    </header>
+    <!-- Main View -->
+    <div id="mainView" style="display:flex;flex-direction:column;flex:1;">
+      <header>
+        <div>
+          <h1 id="appTitle">Планировщик</h1>
+          <div class="subtitle" id="subtitle">Выполнено 0 из 0</div>
+        </div>
+        <div style="display:flex;gap:4px;">
+          <button class="icon-btn" id="notifyBtn" title="Включить уведомления">🔔</button>
+          <button class="icon-btn" id="searchToggle" title="Поиск">🔍</button>
+          <button class="icon-btn" id="settingsToggle" title="Настройки">⚙️</button>
+        </div>
+      </header>
 
-    <div class="container">
-      <input type="text" id="searchInput" class="search-input hidden" placeholder="Поиск по задачам, подзадачам или категориям" />
+      <div class="container">
+        <input type="text" id="searchInput" class="search-input hidden" placeholder="Поиск по задачам, подзадачам или категориям" />
 
-      <div class="pomodoro-card hidden" id="pomodoroCard">
-        <div class="pomodoro-top">
-          <div style="font-size:22px;">⏱</div>
-          <div class="pomodoro-meta">
-            <div class="pomodoro-label" id="pomodoroLabel">Фокус (Помодоро)</div>
-            <div class="pomodoro-task" id="pomodoroTask">—</div>
+        <div class="pomodoro-card hidden" id="pomodoroCard">
+          <div class="pomodoro-top">
+            <div style="font-size:22px;">⏱</div>
+            <div class="pomodoro-meta">
+              <div class="pomodoro-label" id="pomodoroLabel">Фокус (Помодоро)</div>
+              <div class="pomodoro-task" id="pomodoroTask">—</div>
+            </div>
+            <div class="pomodoro-time" id="pomodoroTime">30:00</div>
           </div>
-          <div class="pomodoro-time" id="pomodoroTime">30:00</div>
+          <div class="bar"><div class="bar-fill" id="pomodoroFill" style="width:100%"></div></div>
+          <div class="pomodoro-actions">
+            <button class="mini-btn" id="pomoPlus5">+5 мин</button>
+            <button class="mini-btn" id="pomoPause">Пауза</button>
+            <button class="mini-btn" id="pomoStop">Стоп</button>
+          </div>
         </div>
-        <div class="bar"><div class="bar-fill" id="pomodoroFill" style="width:100%"></div></div>
-        <div class="pomodoro-actions">
-          <button class="mini-btn" id="pomoPlus5">+5 мин</button>
-          <button class="mini-btn" id="pomoPause">Пауза</button>
-          <button class="mini-btn" id="pomoStop">Стоп</button>
+
+        <div class="progress-card" id="progressCard">
+          <div class="progress-head">
+            <span id="progressTitle">Прогресс дня</span>
+            <span id="progressPct">0%</span>
+          </div>
+          <div class="bar"><div class="bar-fill" id="progressFill" style="width:0%"></div></div>
         </div>
+
+        <div class="filters" id="filterRow"></div>
+        <div class="task-list" id="taskList"></div>
+        <div class="empty hidden" id="emptyState"></div>
       </div>
 
-      <div class="progress-card" id="progressCard">
-        <div class="progress-head">
-          <span>Прогресс дня</span>
-          <span id="progressPct">0%</span>
-        </div>
-        <div class="bar"><div class="bar-fill" id="progressFill" style="width:0%"></div></div>
-      </div>
-
-      <div class="filters" id="filterRow"></div>
-      <div class="task-list" id="taskList"></div>
-      <div class="empty hidden" id="emptyState"></div>
+      <button class="fab" id="addBtn" title="Добавить задачу">+</button>
     </div>
 
-    <button class="fab" id="addBtn" title="Добавить задачу">+</button>
+    <!-- Settings View -->
+    <div id="settingsView" class="hidden" style="display:flex;flex-direction:column;flex:1;">
+      <header>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <button class="icon-btn" id="settingsBackBtn" title="Назад">←</button>
+          <h1 id="settingsTitle">Настройки</h1>
+        </div>
+      </header>
+      <div class="container" style="padding-bottom:24px;" id="settingsContent"></div>
+    </div>
   </div>
 
   <div class="modal-backdrop hidden" id="modalBackdrop">
@@ -449,20 +572,20 @@
       <input type="text" id="fTitle" class="field" placeholder="Название задачи" />
       <textarea id="fNote" class="field" rows="2" placeholder="Заметка (необязательно)"></textarea>
 
-      <div class="label">Приоритет</div>
+      <div class="label" id="lblPriority">Приоритет</div>
       <div class="row-chips" id="fPriority"></div>
 
-      <div class="label">Категория</div>
+      <div class="label" id="lblCategory">Категория</div>
       <div class="row-chips" id="fCategory"></div>
 
-      <div class="label">Срок</div>
+      <div class="label" id="lblDue">Срок</div>
       <div class="row-chips" id="fDue"></div>
 
-      <div class="label">Напоминание (уведомление)</div>
+      <div class="label" id="lblReminder">Напоминание (уведомление)</div>
       <div class="row-chips" id="fReminder"></div>
       <div id="fReminderPreview" style="font-size:12px;color:var(--primary);margin-bottom:6px;"></div>
 
-      <div class="label">Подзадачи</div>
+      <div class="label" id="lblSubtasks">Подзадачи</div>
       <div id="fSubList"></div>
       <div class="sub-add-row">
         <input type="text" id="fNewSub" class="field" placeholder="Добавить подзадачу" />
@@ -477,20 +600,215 @@
   </div>
 
   <script>
-    const KEY = "task_planner_preview_v2";
-    const POMODORO_SECONDS = 30 * 60;
-    const FILTERS = [
-      { id: "ALL", label: "Все" },
-      { id: "TODAY", label: "Сегодня" },
-      { id: "ACTIVE", label: "Активные" },
-      { id: "DONE", label: "Готово" }
+    const TASKS_KEY = "task_planner_preview_v2";
+    const SETTINGS_KEY = "task_planner_preview_settings_v1";
+    const POMODORO_OPTIONS = [15, 25, 30, 45, 60];
+    const LANGS = [
+      { id: "ru", label: "Русский", locale: "ru-RU" },
+      { id: "en", label: "English", locale: "en-US" },
+      { id: "es", label: "Español", locale: "es-ES" }
     ];
-    const PRIORITIES = [
-      { id: "HIGH", label: "Высокий", order: 0, color: "#DC2626" },
-      { id: "MEDIUM", label: "Средний", order: 1, color: "#D97706" },
-      { id: "LOW", label: "Низкий", order: 2, color: "#16A34A" }
-    ];
-    const CATEGORIES = ["Работа", "Личное", "Учёба", "Идеи"];
+    const PRIORITY_KEYS = ["HIGH", "MEDIUM", "LOW"];
+    const PRIORITY_COLORS = { HIGH: "#DC2626", MEDIUM: "#D97706", LOW: "#16A34A" };
+    const PRIORITY_ORDER = { HIGH: 0, MEDIUM: 1, LOW: 2 };
+    const CATEGORY_KEYS = ["WORK", "PERSONAL", "STUDY", "IDEAS"];
+    const LEGACY_CATEGORY_MAP = {
+      "Работа": "WORK", "Личное": "PERSONAL", "Учёба": "STUDY", "Идеи": "IDEAS",
+      "WORK": "WORK", "PERSONAL": "PERSONAL", "STUDY": "STUDY", "IDEAS": "IDEAS"
+    };
+
+    const I18N = {
+      ru: {
+        appTitle: "Планировщик",
+        noTasksYet: "Пока нет задач",
+        completed: (d, t) => `Выполнено ${d} из ${t}`,
+        searchPlaceholder: "Поиск по задачам, подзадачам или категориям",
+        progressTitle: "Прогресс дня",
+        filters: { ALL: "Все", TODAY: "Сегодня", ACTIVE: "Активные", DONE: "Готово" },
+        emptySearch: "Ничего не найдено",
+        emptyList: "В этом списке пока пусто.<br>Нажмите «+», чтобы добавить задачу.",
+        priorities: { HIGH: "Высокий", MEDIUM: "Средний", LOW: "Низкий" },
+        categories: { WORK: "Работа", PERSONAL: "Личное", STUDY: "Учёба", IDEAS: "Идеи" },
+        dueToday: "Сегодня", dueTomorrow: "Завтра", duePlus3: "+3 дня", dueNone: "Без срока",
+        remNone: "Без", remPlus1h: "+1 ч", remPlus3h: "+3 ч", remTom9: "Завтра 9:00",
+        remPrefix: "Уведомление",
+        subtasksBadge: (d, t) => `Подзадачи ${d}/${t}`,
+        pomoFocus: "Фокус (Помодоро)", pomoPaused: "Пауза",
+        plus5: "+5 мин", pause: "Пауза", resume: "Старт", stop: "Стоп",
+        pomoDoneTitle: "Помодоро завершён!", remTitle: "Напоминание о задаче",
+        newTask: "Новая задача", editTask: "Редактировать задачу",
+        titlePh: "Название задачи", notePh: "Заметка (необязательно)",
+        priority: "Приоритет", category: "Категория", due: "Срок",
+        reminder: "Напоминание (уведомление)", subtasks: "Подзадачи",
+        addSubPh: "Добавить подзадачу", save: "Сохранить", cancel: "Отмена",
+        settings: "Настройки", back: "Назад", search: "Поиск", notify: "Уведомления", add: "Добавить",
+        secLang: "🌐 Язык",
+        secTheme: "🎨 Тема оформления",
+        themes: { SYSTEM: "Системная", LIGHT: "Светлая", DARK: "Тёмная" },
+        secPomo: "⏱ Таймер Помодоро",
+        pomoHint: "Длительность фокус-сессии по умолчанию",
+        minShort: m => `${m} мин`,
+        secNotify: "🔔 Уведомления",
+        enableNotify: "Напоминания и уведомления",
+        enableNotifySub: "Получать сигналы о сроках задач и таймере",
+        testNotify: "Проверить уведомление",
+        testNotifyTitle: "Проверка уведомлений",
+        testNotifyBody: "Напоминания планировщика работают корректно!",
+        notifyDisabledHint: "Уведомления отключены в настройках",
+        secDefaults: "⚙️ Задачи по умолчанию",
+        defPriority: "Приоритет новых задач",
+        defCategory: "Категория новых задач",
+        showProgress: "Показывать «Прогресс дня»",
+        showProgressSub: "Карточка с процентом выполнения на главном экране",
+        secData: "🗑 Данные",
+        clearDone: c => `Очистить выполненные задачи (${c})`,
+        noDone: "Выполненных задач нет",
+        clearedDone: c => `Удалено выполненных задач: ${c}`,
+        resetSettings: "Сбросить настройки",
+        resetDone: "Настройки сброшены",
+        version: v => `Версия ${v}`
+      },
+      en: {
+        appTitle: "Task Planner",
+        noTasksYet: "No tasks yet",
+        completed: (d, t) => `${d} of ${t} completed`,
+        searchPlaceholder: "Search tasks, subtasks, or categories",
+        progressTitle: "Daily progress",
+        filters: { ALL: "All", TODAY: "Today", ACTIVE: "Active", DONE: "Done" },
+        emptySearch: "Nothing found",
+        emptyList: "This list is empty.<br>Tap \"+\" to add a task.",
+        priorities: { HIGH: "High", MEDIUM: "Medium", LOW: "Low" },
+        categories: { WORK: "Work", PERSONAL: "Personal", STUDY: "Study", IDEAS: "Ideas" },
+        dueToday: "Today", dueTomorrow: "Tomorrow", duePlus3: "+3 days", dueNone: "No due date",
+        remNone: "None", remPlus1h: "+1 h", remPlus3h: "+3 h", remTom9: "Tomorrow 9:00",
+        remPrefix: "Reminder",
+        subtasksBadge: (d, t) => `Subtasks ${d}/${t}`,
+        pomoFocus: "Focus (Pomodoro)", pomoPaused: "Paused",
+        plus5: "+5 min", pause: "Pause", resume: "Start", stop: "Stop",
+        pomoDoneTitle: "Pomodoro complete!", remTitle: "Task reminder",
+        newTask: "New task", editTask: "Edit task",
+        titlePh: "Task title", notePh: "Note (optional)",
+        priority: "Priority", category: "Category", due: "Due date",
+        reminder: "Reminder (notification)", subtasks: "Subtasks",
+        addSubPh: "Add subtask", save: "Save", cancel: "Cancel",
+        settings: "Settings", back: "Back", search: "Search", notify: "Notifications", add: "Add task",
+        secLang: "🌐 Language",
+        secTheme: "🎨 Appearance",
+        themes: { SYSTEM: "System", LIGHT: "Light", DARK: "Dark" },
+        secPomo: "⏱ Pomodoro timer",
+        pomoHint: "Default focus session duration",
+        minShort: m => `${m} min`,
+        secNotify: "🔔 Notifications",
+        enableNotify: "Reminders & notifications",
+        enableNotifySub: "Receive alerts for due tasks and timers",
+        testNotify: "Send test notification",
+        testNotifyTitle: "Notification test",
+        testNotifyBody: "Task Planner notifications are working!",
+        notifyDisabledHint: "Notifications are disabled in settings",
+        secDefaults: "⚙️ Task defaults",
+        defPriority: "Default priority",
+        defCategory: "Default category",
+        showProgress: "Show \"Daily progress\"",
+        showProgressSub: "Completion percentage card on the home screen",
+        secData: "🗑 Data",
+        clearDone: c => `Clear completed tasks (${c})`,
+        noDone: "No completed tasks",
+        clearedDone: c => `Deleted completed tasks: ${c}`,
+        resetSettings: "Reset settings",
+        resetDone: "Settings reset to defaults",
+        version: v => `Version ${v}`
+      },
+      es: {
+        appTitle: "Planificador",
+        noTasksYet: "Aún no hay tareas",
+        completed: (d, t) => `${d} de ${t} completadas`,
+        searchPlaceholder: "Buscar tareas, subtareas o categorías",
+        progressTitle: "Progreso del día",
+        filters: { ALL: "Todas", TODAY: "Hoy", ACTIVE: "Activas", DONE: "Listas" },
+        emptySearch: "No se encontró nada",
+        emptyList: "Esta lista está vacía.<br>Pulsa «+» para añadir una tarea.",
+        priorities: { HIGH: "Alta", MEDIUM: "Media", LOW: "Baja" },
+        categories: { WORK: "Trabajo", PERSONAL: "Personal", STUDY: "Estudio", IDEAS: "Ideas" },
+        dueToday: "Hoy", dueTomorrow: "Mañana", duePlus3: "+3 días", dueNone: "Sin fecha",
+        remNone: "Sin", remPlus1h: "+1 h", remPlus3h: "+3 h", remTom9: "Mañana 9:00",
+        remPrefix: "Recordatorio",
+        subtasksBadge: (d, t) => `Subtareas ${d}/${t}`,
+        pomoFocus: "Enfoque (Pomodoro)", pomoPaused: "Pausa",
+        plus5: "+5 min", pause: "Pausa", resume: "Iniciar", stop: "Detener",
+        pomoDoneTitle: "¡Pomodoro completado!", remTitle: "Recordatorio de tarea",
+        newTask: "Nueva tarea", editTask: "Editar tarea",
+        titlePh: "Título de la tarea", notePh: "Nota (opcional)",
+        priority: "Prioridad", category: "Categoría", due: "Fecha límite",
+        reminder: "Recordatorio (notificación)", subtasks: "Subtareas",
+        addSubPh: "Añadir subtarea", save: "Guardar", cancel: "Cancelar",
+        settings: "Ajustes", back: "Atrás", search: "Buscar", notify: "Notificaciones", add: "Añadir tarea",
+        secLang: "🌐 Idioma",
+        secTheme: "🎨 Tema",
+        themes: { SYSTEM: "Sistema", LIGHT: "Claro", DARK: "Oscuro" },
+        secPomo: "⏱ Temporizador Pomodoro",
+        pomoHint: "Duración predeterminada de la sesión",
+        minShort: m => `${m} min`,
+        secNotify: "🔔 Notificaciones",
+        enableNotify: "Recordatorios y notificaciones",
+        enableNotifySub: "Recibir avisos de tareas y temporizador",
+        testNotify: "Probar notificación",
+        testNotifyTitle: "Prueba de notificación",
+        testNotifyBody: "¡Las notificaciones del planificador funcionan!",
+        notifyDisabledHint: "Las notificaciones están desactivadas",
+        secDefaults: "⚙️ Valores predeterminados",
+        defPriority: "Prioridad por defecto",
+        defCategory: "Categoría por defecto",
+        showProgress: "Mostrar «Progreso del día»",
+        showProgressSub: "Tarjeta con el porcentaje en la pantalla principal",
+        secData: "🗑 Datos",
+        clearDone: c => `Borrar tareas completadas (${c})`,
+        noDone: "No hay tareas completadas",
+        clearedDone: c => `Tareas completadas eliminadas: ${c}`,
+        resetSettings: "Restablecer ajustes",
+        resetDone: "Ajustes restablecidos",
+        version: v => `Versión ${v}`
+      }
+    };
+
+    const DEFAULT_SETTINGS = {
+      themeMode: "SYSTEM",
+      language: "ru",
+      pomodoroMinutes: 30,
+      notificationsEnabled: true,
+      showProgressCard: true,
+      defaultPriority: "MEDIUM",
+      defaultCategory: "PERSONAL"
+    };
+
+    function loadSettings() {
+      try {
+        const raw = localStorage.getItem(SETTINGS_KEY);
+        if (raw) return { ...DEFAULT_SETTINGS, ...JSON.parse(raw) };
+      } catch {}
+      return { ...DEFAULT_SETTINGS };
+    }
+
+    let settings = loadSettings();
+    function saveSettings(next) {
+      settings = { ...next };
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+      applyTheme();
+      if (!pomoTaskId && !pomoRunning) {
+        pomoTotal = settings.pomodoroMinutes * 60;
+        pomoRem = pomoTotal;
+      }
+      render();
+      if (!document.getElementById("settingsView").classList.contains("hidden")) {
+        renderSettings();
+      }
+    }
+
+    function applyTheme() {
+      document.documentElement.setAttribute("data-theme", settings.themeMode);
+      document.documentElement.lang = settings.language;
+    }
+    function t() { return I18N[settings.language] || I18N.ru; }
+    function loc() { return (LANGS.find(l => l.id === settings.language) || LANGS[0]).locale; }
 
     function dateOffset(days) {
       const d = new Date();
@@ -504,20 +822,21 @@
       return d.getTime();
     }
     function formatDue(key) {
-      if (!key) return "Без срока";
-      if (key === dateOffset(0)) return "Сегодня";
-      if (key === dateOffset(1)) return "Завтра";
-      return new Date(key + "T00:00:00").toLocaleDateString("ru-RU", { day: "numeric", month: "short" });
+      const s = t();
+      if (!key) return s.dueNone;
+      if (key === dateOffset(0)) return s.dueToday;
+      if (key === dateOffset(1)) return s.dueTomorrow;
+      return new Date(key + "T00:00:00").toLocaleDateString(loc(), { day: "numeric", month: "short" });
     }
     function formatReminder(ms) {
       if (!ms) return "";
-      const d = new Date(ms);
-      return d.toLocaleString("ru-RU", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+      return new Date(ms).toLocaleString(loc(), { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
     }
     function formatTimer(sec) {
       const s = Math.max(0, sec);
       return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
     }
+    function normalizeCategory(c) { return LEGACY_CATEGORY_MAP[c] || "PERSONAL"; }
 
     function showToast(msg) {
       const el = document.getElementById("toast");
@@ -544,6 +863,7 @@
     }
 
     function triggerNotification(title, body) {
+      if (!settings.notificationsEnabled) return;
       playChime();
       showToast(`${title}: ${body}`);
       if ("Notification" in window && Notification.permission === "granted") {
@@ -553,24 +873,28 @@
 
     function requestNotifyPermission() {
       if (!("Notification" in window)) {
-        showToast("Уведомления в браузере не поддерживаются");
+        showToast(t().testNotifyBody);
         return;
       }
       Notification.requestPermission().then(res => {
-        showToast(res === "granted" ? "Уведомления включены" : "Уведомления будут показываться внутри приложения");
+        showToast(res === "granted" ? t().testNotifyBody : t().notifyDisabledHint);
       });
     }
 
     function loadTasks() {
-      const raw = localStorage.getItem(KEY);
-      if (raw) { try { return JSON.parse(raw); } catch {} }
+      const raw = localStorage.getItem(TASKS_KEY);
+      if (raw) {
+        try {
+          return JSON.parse(raw).map(x => ({ ...x, category: normalizeCategory(x.category) }));
+        } catch {}
+      }
       const seed = [
         {
           id: crypto.randomUUID(),
           title: "Разобрать приоритеты на день",
           note: "Нажмите на значок часов справа для таймера на 30 минут",
           priority: "HIGH",
-          category: "Работа",
+          category: "WORK",
           due: dateOffset(0),
           reminderAt: null,
           reminded: false,
@@ -587,7 +911,7 @@
           title: "Добавить свои первые задачи",
           note: "Можно добавить подзадачи и напоминание",
           priority: "MEDIUM",
-          category: "Идеи",
+          category: "IDEAS",
           due: dateOffset(1),
           reminderAt: null,
           reminded: false,
@@ -596,7 +920,7 @@
           createdAt: Date.now() - 1000
         }
       ];
-      localStorage.setItem(KEY, JSON.stringify(seed));
+      localStorage.setItem(TASKS_KEY, JSON.stringify(seed));
       return seed;
     }
 
@@ -605,16 +929,15 @@
     let search = "";
     let expandedIds = new Set();
     let editingId = null;
-    let draftPriority = "MEDIUM";
-    let draftCategory = "Личное";
+    let draftPriority = settings.defaultPriority;
+    let draftCategory = settings.defaultCategory;
     let draftDue = dateOffset(0);
     let draftReminder = null;
     let draftSubTasks = [];
 
-    // Pomodoro state
     let pomoTaskId = null;
-    let pomoTotal = POMODORO_SECONDS;
-    let pomoRem = POMODORO_SECONDS;
+    let pomoTotal = settings.pomodoroMinutes * 60;
+    let pomoRem = pomoTotal;
     let pomoRunning = false;
 
     function startPomodoroFor(task) {
@@ -622,8 +945,8 @@
         pomoRunning = !pomoRunning;
       } else {
         pomoTaskId = task.id;
-        pomoTotal = POMODORO_SECONDS;
-        pomoRem = POMODORO_SECONDS;
+        pomoTotal = settings.pomodoroMinutes * 60;
+        pomoRem = pomoTotal;
         pomoRunning = true;
       }
       render();
@@ -633,78 +956,90 @@
       if (pomoRunning && pomoTaskId) {
         pomoRem -= 1;
         if (pomoRem <= 0) {
-          const task = tasks.find(t => t.id === pomoTaskId);
-          triggerNotification("Помодоро завершён!", task ? task.title : "30 минут вышли");
+          const task = tasks.find(x => x.id === pomoTaskId);
+          triggerNotification(t().pomoDoneTitle, task ? task.title : "");
           pomoRunning = false;
           pomoTaskId = null;
-          pomoRem = POMODORO_SECONDS;
+          pomoTotal = settings.pomodoroMinutes * 60;
+          pomoRem = pomoTotal;
         }
         renderPomodoro();
       }
-      // Check due reminders
       const now = Date.now();
       let changed = false;
-      tasks.forEach(t => {
-        if (!t.done && t.reminderAt && !t.reminded && now >= t.reminderAt) {
-          t.reminded = true;
+      tasks.forEach(task => {
+        if (!task.done && task.reminderAt && !task.reminded && now >= task.reminderAt) {
+          task.reminded = true;
           changed = true;
-          triggerNotification("Напоминание о задаче", t.title);
+          triggerNotification(t().remTitle, task.title);
         }
       });
       if (changed) save();
     }, 1000);
 
     function renderPomodoro() {
+      const s = t();
       const card = document.getElementById("pomodoroCard");
       if (!pomoTaskId) { card.classList.add("hidden"); return; }
-      const task = tasks.find(t => t.id === pomoTaskId);
+      const task = tasks.find(x => x.id === pomoTaskId);
       card.classList.remove("hidden");
-      document.getElementById("pomodoroLabel").textContent = pomoRunning ? "Фокус (Помодоро)" : "Пауза";
-      document.getElementById("pomodoroTask").textContent = task ? task.title : "Задача";
+      document.getElementById("pomodoroLabel").textContent = pomoRunning ? s.pomoFocus : s.pomoPaused;
+      document.getElementById("pomodoroTask").textContent = task ? task.title : "—";
       document.getElementById("pomodoroTime").textContent = formatTimer(pomoRem);
       document.getElementById("pomodoroFill").style.width = `${Math.max(0, (pomoRem / pomoTotal) * 100)}%`;
-      document.getElementById("pomoPause").textContent = pomoRunning ? "Пауза" : "Старт";
+      document.getElementById("pomoPlus5").textContent = s.plus5;
+      document.getElementById("pomoPause").textContent = pomoRunning ? s.pause : s.resume;
+      document.getElementById("pomoStop").textContent = s.stop;
     }
 
     function save() {
-      localStorage.setItem(KEY, JSON.stringify(tasks));
+      localStorage.setItem(TASKS_KEY, JSON.stringify(tasks));
       render();
     }
 
     function render() {
+      const s = t();
       renderPomodoro();
-      const done = tasks.filter(t => t.done).length;
+      document.getElementById("appTitle").textContent = s.appTitle;
+      document.getElementById("searchInput").placeholder = s.searchPlaceholder;
+      document.getElementById("progressTitle").textContent = s.progressTitle;
+      document.getElementById("settingsToggle").title = s.settings;
+      document.getElementById("searchToggle").title = s.search;
+      document.getElementById("notifyBtn").title = s.notify;
+      document.getElementById("addBtn").title = s.add;
+
+      const done = tasks.filter(x => x.done).length;
       const total = tasks.length;
       const pct = total ? Math.round((done / total) * 100) : 0;
-      document.getElementById("subtitle").textContent = total ? `Выполнено ${done} из ${total}` : "Пока нет задач";
-      document.getElementById("progressCard").classList.toggle("hidden", total === 0);
+      document.getElementById("subtitle").textContent = total ? s.completed(done, total) : s.noTasksYet;
+      document.getElementById("progressCard").classList.toggle("hidden", total === 0 || !settings.showProgressCard);
       document.getElementById("progressPct").textContent = `${pct}%`;
       document.getElementById("progressFill").style.width = `${pct}%`;
 
       const fr = document.getElementById("filterRow");
       fr.innerHTML = "";
-      FILTERS.forEach(f => {
+      ["ALL", "TODAY", "ACTIVE", "DONE"].forEach(id => {
         const b = document.createElement("button");
-        b.className = "chip" + (filter === f.id ? " active" : "");
-        b.textContent = f.label;
-        b.onclick = () => { filter = f.id; render(); };
+        b.className = "chip" + (filter === id ? " active" : "");
+        b.textContent = s.filters[id];
+        b.onclick = () => { filter = id; render(); };
         fr.appendChild(b);
       });
 
       const today = dateOffset(0);
       const q = search.trim().toLowerCase();
       const visible = tasks
-        .filter(t => {
-          if (filter === "TODAY") return t.due === today;
-          if (filter === "ACTIVE") return !t.done;
-          if (filter === "DONE") return t.done;
+        .filter(x => {
+          if (filter === "TODAY") return x.due === today;
+          if (filter === "ACTIVE") return !x.done;
+          if (filter === "DONE") return x.done;
           return true;
         })
-        .filter(t => !q || t.title.toLowerCase().includes(q) || (t.note || "").toLowerCase().includes(q) || t.category.toLowerCase().includes(q) || (t.subTasks || []).some(s => s.title.toLowerCase().includes(q)))
+        .filter(x => !q || x.title.toLowerCase().includes(q) || (x.note || "").toLowerCase().includes(q) || (s.categories[x.category] || "").toLowerCase().includes(q) || (x.subTasks || []).some(sub => sub.title.toLowerCase().includes(q)))
         .sort((a, b) => {
           if (a.done !== b.done) return a.done ? 1 : -1;
-          const pa = PRIORITIES.find(p => p.id === a.priority)?.order ?? 1;
-          const pb = PRIORITIES.find(p => p.id === b.priority)?.order ?? 1;
+          const pa = PRIORITY_ORDER[a.priority] ?? 1;
+          const pb = PRIORITY_ORDER[b.priority] ?? 1;
           if (pa !== pb) return pa - pb;
           return (a.due || "9999-99-99").localeCompare(b.due || "9999-99-99") || b.createdAt - a.createdAt;
         });
@@ -714,51 +1049,51 @@
       list.innerHTML = "";
       if (!visible.length) {
         empty.classList.remove("hidden");
-        empty.innerHTML = q ? "Ничего не найдено" : "В этом списке пока пусто.<br>Нажмите «+», чтобы добавить задачу.";
+        empty.innerHTML = q ? s.emptySearch : s.emptyList;
         return;
       }
       empty.classList.add("hidden");
 
-      visible.forEach(t => {
-        const p = PRIORITIES.find(x => x.id === t.priority) || PRIORITIES[1];
-        const subs = t.subTasks || [];
-        const subDone = subs.filter(s => s.done).length;
-        const isExp = expandedIds.has(t.id);
-        const isPomo = pomoTaskId === t.id;
+      visible.forEach(task => {
+        const color = PRIORITY_COLORS[task.priority] || "#D97706";
+        const subs = task.subTasks || [];
+        const subDone = subs.filter(x => x.done).length;
+        const isExp = expandedIds.has(task.id);
+        const isPomo = pomoTaskId === task.id;
 
         const card = document.createElement("div");
         card.className = "task-card";
-        card.onclick = () => openEditor(t);
+        card.onclick = () => openEditor(task);
 
         const main = document.createElement("div");
         main.className = "task-main";
 
         const chk = document.createElement("button");
-        chk.className = "check" + (t.done ? " done" : "");
-        chk.style.borderColor = p.color;
-        chk.textContent = t.done ? "✓" : "";
-        chk.onclick = (e) => { e.stopPropagation(); t.done = !t.done; save(); };
+        chk.className = "check" + (task.done ? " done" : "");
+        chk.style.borderColor = color;
+        chk.textContent = task.done ? "✓" : "";
+        chk.onclick = (e) => { e.stopPropagation(); task.done = !task.done; save(); };
 
         const body = document.createElement("div");
         body.className = "task-body";
-        body.innerHTML = `<p class="task-title ${t.done ? "done" : ""}">${esc(t.title)}</p>` +
-          (t.note ? `<p class="task-note">${esc(t.note)}</p>` : "");
+        body.innerHTML = `<p class="task-title ${task.done ? "done" : ""}">${esc(task.title)}</p>` +
+          (task.note ? `<p class="task-note">${esc(task.note)}</p>` : "");
 
         const tags = document.createElement("div");
         tags.className = "tags";
-        tags.innerHTML = `<span class="tag">${esc(t.category)}</span>` +
-          `<span class="tag"><span class="dot" style="background:${p.color}"></span>${p.label}</span>` +
-          (t.due ? `<span class="tag">${formatDue(t.due)}</span>` : "") +
-          (t.reminderAt ? `<span class="tag">🔔 ${formatReminder(t.reminderAt)}</span>` : "") +
+        tags.innerHTML = `<span class="tag">${esc(s.categories[task.category] || task.category)}</span>` +
+          `<span class="tag"><span class="dot" style="background:${color}"></span>${s.priorities[task.priority] || ""}</span>` +
+          (task.due ? `<span class="tag">${formatDue(task.due)}</span>` : "") +
+          (task.reminderAt ? `<span class="tag">🔔 ${formatReminder(task.reminderAt)}</span>` : "") +
           (isPomo ? `<span class="tag">${pomoRunning ? "⏱" : "⏸"} ${formatTimer(pomoRem)}</span>` : "");
 
         if (subs.length) {
           const stBtn = document.createElement("button");
           stBtn.className = "tag accent";
-          stBtn.textContent = `Подзадачи ${subDone}/${subs.length} ${isExp ? "▴" : "▾"}`;
+          stBtn.textContent = `${s.subtasksBadge(subDone, subs.length)} ${isExp ? "▴" : "▾"}`;
           stBtn.onclick = (e) => {
             e.stopPropagation();
-            if (isExp) expandedIds.delete(t.id); else expandedIds.add(t.id);
+            if (isExp) expandedIds.delete(task.id); else expandedIds.add(task.id);
             render();
           };
           tags.appendChild(stBtn);
@@ -768,17 +1103,15 @@
         const timerBtn = document.createElement("button");
         timerBtn.className = "icon-btn" + (isPomo ? " timer-active" : "");
         timerBtn.textContent = "⏱";
-        timerBtn.title = "Таймер 30 минут (Помодоро)";
-        timerBtn.onclick = (e) => { e.stopPropagation(); startPomodoroFor(t); };
+        timerBtn.onclick = (e) => { e.stopPropagation(); startPomodoroFor(task); };
 
         const del = document.createElement("button");
         del.className = "icon-btn";
         del.textContent = "🗑";
-        del.title = "Удалить";
         del.onclick = (e) => {
           e.stopPropagation();
-          if (pomoTaskId === t.id) { pomoRunning = false; pomoTaskId = null; }
-          tasks = tasks.filter(x => x.id !== t.id);
+          if (pomoTaskId === task.id) { pomoRunning = false; pomoTaskId = null; }
+          tasks = tasks.filter(x => x.id !== task.id);
           save();
         };
 
@@ -788,12 +1121,12 @@
         if (isExp && subs.length) {
           const sBox = document.createElement("div");
           sBox.className = "subtasks-box";
-          subs.forEach(s => {
+          subs.forEach(sub => {
             const row = document.createElement("div");
             row.className = "sub-row";
-            row.onclick = (e) => { e.stopPropagation(); s.done = !s.done; save(); };
-            row.innerHTML = `<button type="button" class="sub-check ${s.done ? "done" : ""}">${s.done ? "✓" : ""}</button>` +
-              `<span class="sub-text ${s.done ? "done" : ""}">${esc(s.title)}</span>`;
+            row.onclick = (e) => { e.stopPropagation(); sub.done = !sub.done; save(); };
+            row.innerHTML = `<button type="button" class="sub-check ${sub.done ? "done" : ""}">${sub.done ? "✓" : ""}</button>` +
+              `<span class="sub-text ${sub.done ? "done" : ""}">${esc(sub.title)}</span>`;
             sBox.appendChild(row);
           });
           card.appendChild(sBox);
@@ -803,50 +1136,194 @@
       });
     }
 
+    function renderSettings() {
+      const s = t();
+      document.getElementById("settingsTitle").textContent = s.settings;
+      document.getElementById("settingsBackBtn").title = s.back;
+      const doneCount = tasks.filter(x => x.done).length;
+      const box = document.getElementById("settingsContent");
+      box.innerHTML = `
+        <div class="settings-card">
+          <h3>${s.secLang}</h3>
+          <div class="row-chips" id="setLangRow"></div>
+        </div>
+        <div class="settings-card">
+          <h3>${s.secTheme}</h3>
+          <div class="row-chips" id="setThemeRow"></div>
+        </div>
+        <div class="settings-card">
+          <h3>${s.secPomo}</h3>
+          <p class="settings-hint">${s.pomoHint}</p>
+          <div class="row-chips" id="setPomoRow"></div>
+        </div>
+        <div class="settings-card">
+          <h3>${s.secNotify}</h3>
+          <div class="switch-row">
+            <div>
+              <div class="switch-title">${s.enableNotify}</div>
+              <div class="switch-sub">${s.enableNotifySub}</div>
+            </div>
+            <label class="toggle">
+              <input type="checkbox" id="setNotifyChk" ${settings.notificationsEnabled ? "checked" : ""} />
+              <span class="slider"></span>
+            </label>
+          </div>
+          <button class="btn-outline" id="setTestNotifyBtn" ${settings.notificationsEnabled ? "" : "disabled"}>${s.testNotify}</button>
+        </div>
+        <div class="settings-card">
+          <h3>${s.secDefaults}</h3>
+          <div class="label" style="margin-top:0;">${s.defPriority}</div>
+          <div class="row-chips" id="setDefPrioRow"></div>
+          <div class="label">${s.defCategory}</div>
+          <div class="row-chips" id="setDefCatRow"></div>
+          <div class="divider"></div>
+          <div class="switch-row">
+            <div>
+              <div class="switch-title">${s.showProgress}</div>
+              <div class="switch-sub">${s.showProgressSub}</div>
+            </div>
+            <label class="toggle">
+              <input type="checkbox" id="setProgressChk" ${settings.showProgressCard ? "checked" : ""} />
+              <span class="slider"></span>
+            </label>
+          </div>
+        </div>
+        <div class="settings-card">
+          <h3>${s.secData}</h3>
+          <button class="btn-outline" id="setClearDoneBtn" ${doneCount ? "" : "disabled"}>
+            ${doneCount ? s.clearDone(doneCount) : s.noDone}
+          </button>
+          <button class="btn-outline danger" id="setResetBtn">${s.resetSettings}</button>
+        </div>
+        <div class="version-foot">${s.version("1.0.0")}</div>
+      `;
+
+      const langRow = document.getElementById("setLangRow");
+      LANGS.forEach(l => {
+        const b = document.createElement("button");
+        b.className = "chip" + (settings.language === l.id ? " active" : "");
+        b.textContent = l.label;
+        b.onclick = () => saveSettings({ ...settings, language: l.id });
+        langRow.appendChild(b);
+      });
+
+      const themeRow = document.getElementById("setThemeRow");
+      ["SYSTEM", "LIGHT", "DARK"].forEach(m => {
+        const b = document.createElement("button");
+        b.className = "chip" + (settings.themeMode === m ? " active" : "");
+        b.textContent = s.themes[m];
+        b.onclick = () => saveSettings({ ...settings, themeMode: m });
+        themeRow.appendChild(b);
+      });
+
+      const pomoRow = document.getElementById("setPomoRow");
+      POMODORO_OPTIONS.forEach(m => {
+        const b = document.createElement("button");
+        b.className = "chip" + (settings.pomodoroMinutes === m ? " active" : "");
+        b.textContent = s.minShort(m);
+        b.onclick = () => saveSettings({ ...settings, pomodoroMinutes: m });
+        pomoRow.appendChild(b);
+      });
+
+      const defPrioRow = document.getElementById("setDefPrioRow");
+      PRIORITY_KEYS.forEach(p => {
+        const b = document.createElement("button");
+        b.className = "chip" + (settings.defaultPriority === p ? " active" : "");
+        b.textContent = s.priorities[p];
+        b.onclick = () => saveSettings({ ...settings, defaultPriority: p });
+        defPrioRow.appendChild(b);
+      });
+
+      const defCatRow = document.getElementById("setDefCatRow");
+      CATEGORY_KEYS.forEach(c => {
+        const b = document.createElement("button");
+        b.className = "chip" + (settings.defaultCategory === c ? " active" : "");
+        b.textContent = s.categories[c];
+        b.onclick = () => saveSettings({ ...settings, defaultCategory: c });
+        defCatRow.appendChild(b);
+      });
+
+      document.getElementById("setNotifyChk").onchange = (e) => {
+        saveSettings({ ...settings, notificationsEnabled: e.target.checked });
+        if (e.target.checked) requestNotifyPermission();
+      };
+      document.getElementById("setTestNotifyBtn").onclick = () => {
+        triggerNotification(s.testNotifyTitle, s.testNotifyBody);
+      };
+      document.getElementById("setProgressChk").onchange = (e) => {
+        saveSettings({ ...settings, showProgressCard: e.target.checked });
+      };
+      document.getElementById("setClearDoneBtn").onclick = () => {
+        const count = tasks.filter(x => x.done).length;
+        if (!count) return;
+        tasks = tasks.filter(x => !x.done);
+        save();
+        renderSettings();
+        showToast(s.clearedDone(count));
+      };
+      document.getElementById("setResetBtn").onclick = () => {
+        saveSettings({ ...DEFAULT_SETTINGS });
+        showToast(t().resetDone);
+      };
+    }
+
     function esc(s) {
       return String(s).replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
     }
 
     function openEditor(task) {
+      const s = t();
       editingId = task ? task.id : null;
-      document.getElementById("modalTitle").textContent = task ? "Редактировать задачу" : "Новая задача";
+      document.getElementById("modalTitle").textContent = task ? s.editTask : s.newTask;
+      document.getElementById("fTitle").placeholder = s.titlePh;
+      document.getElementById("fNote").placeholder = s.notePh;
+      document.getElementById("fNewSub").placeholder = s.addSubPh;
+      document.getElementById("lblPriority").textContent = s.priority;
+      document.getElementById("lblCategory").textContent = s.category;
+      document.getElementById("lblDue").textContent = s.due;
+      document.getElementById("lblReminder").textContent = s.reminder;
+      document.getElementById("lblSubtasks").textContent = s.subtasks;
+      document.getElementById("saveBtn").textContent = s.save;
+      document.getElementById("cancelBtn").textContent = s.cancel;
+
       document.getElementById("fTitle").value = task ? task.title : "";
       document.getElementById("fNote").value = task ? (task.note || "") : "";
       document.getElementById("fNewSub").value = "";
-      draftPriority = task ? task.priority : "MEDIUM";
-      draftCategory = task ? task.category : "Личное";
+      draftPriority = task ? task.priority : settings.defaultPriority;
+      draftCategory = task ? normalizeCategory(task.category) : settings.defaultCategory;
       draftDue = task ? (task.due || "") : dateOffset(0);
       draftReminder = task ? (task.reminderAt || null) : null;
-      draftSubTasks = task ? (task.subTasks || []).map(s => ({ ...s })) : [];
+      draftSubTasks = task ? (task.subTasks || []).map(x => ({ ...x })) : [];
       renderModal();
       document.getElementById("modalBackdrop").classList.remove("hidden");
       setTimeout(() => document.getElementById("fTitle").focus(), 50);
     }
 
     function renderModal() {
+      const s = t();
       const fp = document.getElementById("fPriority");
       fp.innerHTML = "";
-      PRIORITIES.forEach(p => {
+      PRIORITY_KEYS.forEach(p => {
         const b = document.createElement("button");
-        b.className = "chip" + (draftPriority === p.id ? " active" : "");
-        b.textContent = p.label;
-        b.onclick = () => { draftPriority = p.id; renderModal(); };
+        b.className = "chip" + (draftPriority === p ? " active" : "");
+        b.textContent = s.priorities[p];
+        b.onclick = () => { draftPriority = p; renderModal(); };
         fp.appendChild(b);
       });
 
       const fc = document.getElementById("fCategory");
       fc.innerHTML = "";
-      CATEGORIES.forEach(c => {
+      CATEGORY_KEYS.forEach(c => {
         const b = document.createElement("button");
         b.className = "chip" + (draftCategory === c ? " active" : "");
-        b.textContent = c;
+        b.textContent = s.categories[c];
         b.onclick = () => { draftCategory = c; renderModal(); };
         fc.appendChild(b);
       });
 
       const fd = document.getElementById("fDue");
       fd.innerHTML = "";
-      [["Сегодня", dateOffset(0)], ["Завтра", dateOffset(1)], ["+3 дня", dateOffset(3)], ["Без срока", ""]].forEach(([l, k]) => {
+      [[s.dueToday, dateOffset(0)], [s.dueTomorrow, dateOffset(1)], [s.duePlus3, dateOffset(3)], [s.dueNone, ""]].forEach(([l, k]) => {
         const b = document.createElement("button");
         b.className = "chip" + (draftDue === k ? " active" : "");
         b.textContent = l;
@@ -857,29 +1334,31 @@
       const fr = document.getElementById("fReminder");
       fr.innerHTML = "";
       [
-        ["Без", () => null],
-        ["+1 ч", () => Date.now() + 3600000],
-        ["+3 ч", () => Date.now() + 10800000],
-        ["Завтра 9:00", () => tomorrowNineMillis()]
+        [s.remNone, () => null],
+        [s.remPlus1h, () => Date.now() + 3600000],
+        [s.remPlus3h, () => Date.now() + 10800000],
+        [s.remTom9, () => tomorrowNineMillis()]
       ].forEach(([l, fn]) => {
         const b = document.createElement("button");
-        b.className = "chip" + (l === "Без" && !draftReminder ? " active" : "");
+        b.className = "chip" + (l === s.remNone && !draftReminder ? " active" : "");
         b.textContent = l;
         b.onclick = () => { draftReminder = fn(); renderModal(); };
         fr.appendChild(b);
       });
-      document.getElementById("fReminderPreview").textContent = draftReminder ? `Уведомление: ${formatReminder(draftReminder)}` : "";
+      document.getElementById("fReminderPreview").textContent = draftReminder
+        ? (settings.notificationsEnabled ? `${s.remPrefix}: ${formatReminder(draftReminder)}` : s.notifyDisabledHint)
+        : "";
 
       const fs = document.getElementById("fSubList");
       fs.innerHTML = "";
-      draftSubTasks.forEach(s => {
+      draftSubTasks.forEach(sub => {
         const row = document.createElement("div");
         row.className = "sub-edit-item";
-        row.innerHTML = `<span>• ${esc(s.title)}</span>`;
+        row.innerHTML = `<span>• ${esc(sub.title)}</span>`;
         const rm = document.createElement("button");
         rm.className = "icon-btn";
         rm.textContent = "×";
-        rm.onclick = () => { draftSubTasks = draftSubTasks.filter(x => x.id !== s.id); renderModal(); };
+        rm.onclick = () => { draftSubTasks = draftSubTasks.filter(x => x.id !== sub.id); renderModal(); };
         row.appendChild(rm);
         fs.appendChild(row);
       });
@@ -894,6 +1373,16 @@
       renderModal();
     };
     document.getElementById("notifyBtn").onclick = requestNotifyPermission;
+    document.getElementById("settingsToggle").onclick = () => {
+      document.getElementById("mainView").classList.add("hidden");
+      document.getElementById("settingsView").classList.remove("hidden");
+      renderSettings();
+    };
+    document.getElementById("settingsBackBtn").onclick = () => {
+      document.getElementById("settingsView").classList.add("hidden");
+      document.getElementById("mainView").classList.remove("hidden");
+      render();
+    };
     document.getElementById("pomoPause").onclick = () => {
       if (!pomoTaskId) return;
       pomoRunning = !pomoRunning;
@@ -907,8 +1396,8 @@
     document.getElementById("pomoStop").onclick = () => {
       pomoRunning = false;
       pomoTaskId = null;
-      pomoRem = POMODORO_SECONDS;
-      pomoTotal = POMODORO_SECONDS;
+      pomoTotal = settings.pomodoroMinutes * 60;
+      pomoRem = pomoTotal;
       render();
     };
     document.getElementById("searchToggle").onclick = () => {
@@ -928,7 +1417,7 @@
       const pendingSub = document.getElementById("fNewSub").value.trim();
       if (pendingSub) draftSubTasks.push({ id: crypto.randomUUID(), title: pendingSub, done: false });
       if (editingId) {
-        tasks = tasks.map(t => t.id === editingId ? { ...t, title, note, priority: draftPriority, category: draftCategory, due: draftDue, reminderAt: draftReminder, reminded: false, subTasks: draftSubTasks } : t);
+        tasks = tasks.map(x => x.id === editingId ? { ...x, title, note, priority: draftPriority, category: draftCategory, due: draftDue, reminderAt: draftReminder, reminded: false, subTasks: draftSubTasks } : x);
       } else {
         tasks.push({ id: crypto.randomUUID(), title, note, priority: draftPriority, category: draftCategory, due: draftDue, reminderAt: draftReminder, reminded: false, subTasks: draftSubTasks, done: false, createdAt: Date.now() });
       }
@@ -936,6 +1425,7 @@
       save();
     };
 
+    applyTheme();
     render();
   </script>
 </body>

@@ -20,14 +20,18 @@ object NotificationHelper {
     const val EXTRA_BODY = "extra_body"
     const val EXTRA_NOTIFICATION_ID = "extra_notification_id"
 
-    fun ensureChannel(context: Context) {
+    fun ensureChannel(
+        context: Context,
+        channelName: String = "Напоминания и таймер",
+        channelDescription: String = "Уведомления о задачах и завершении таймера Помодоро"
+    ) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 CHANNEL_ID,
-                "Напоминания и таймер",
+                channelName,
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
-                description = "Уведомления о задачах и завершении 30-минутного таймера"
+                description = channelDescription
             }
             val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             manager.createNotificationChannel(channel)
