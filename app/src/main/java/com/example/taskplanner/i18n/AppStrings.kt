@@ -51,6 +51,7 @@ data class AppStrings(
     val pomodoroFocus: String,
     val pomodoroPaused: String,
     val addFiveMinutes: String,
+    val minusFiveMinutes: String,
     val pause: String,
     val resume: String,
     val stop: String,
@@ -117,7 +118,15 @@ data class AppStrings(
     val removeCategoryContentDescription: String,
     val builtInCategoriesHint: String,
     val customCategoriesEmptyHint: String,
-    val categoryExistsError: String
+    val categoryExistsError: String,
+    val moveUpContentDescription: String,
+    val moveDownContentDescription: String,
+    val notificationSoundLabel: String,
+    val soundDefault: String,
+    val soundAlarm: String,
+    val soundRingtone: String,
+    val soundSilent: String,
+    val pickCustomSound: String
 ) {
     private val locale: Locale
         get() = Locale(languageCode)
@@ -233,6 +242,7 @@ private val RuStrings = AppStrings(
     pomodoroFocus = "Фокус (Помодоро)",
     pomodoroPaused = "Пауза",
     addFiveMinutes = "+5 мин",
+    minusFiveMinutes = "-5 мин",
     pause = "Пауза",
     resume = "Продолжить",
     stop = "Остановить",
@@ -297,7 +307,15 @@ private val RuStrings = AppStrings(
     removeCategoryContentDescription = "Удалить категорию",
     builtInCategoriesHint = "Встроенные категории переводятся автоматически вместе с языком приложения.",
     customCategoriesEmptyHint = "Своих категорий пока нет — добавьте первую ниже.",
-    categoryExistsError = "Такая категория уже существует"
+    categoryExistsError = "Такая категория уже существует",
+    moveUpContentDescription = "Поднять задачу выше",
+    moveDownContentDescription = "Опустить задачу ниже",
+    notificationSoundLabel = "Звук уведомления",
+    soundDefault = "Обычный",
+    soundAlarm = "Будильник",
+    soundRingtone = "Мелодия",
+    soundSilent = "Без звука",
+    pickCustomSound = "Выбрать звук на телефоне"
 )
 
 private val EnStrings = AppStrings(
@@ -342,6 +360,7 @@ private val EnStrings = AppStrings(
     pomodoroFocus = "Focus (Pomodoro)",
     pomodoroPaused = "Paused",
     addFiveMinutes = "+5 min",
+    minusFiveMinutes = "-5 min",
     pause = "Pause",
     resume = "Resume",
     stop = "Stop",
@@ -406,7 +425,15 @@ private val EnStrings = AppStrings(
     removeCategoryContentDescription = "Remove category",
     builtInCategoriesHint = "Built-in categories translate automatically when you switch language.",
     customCategoriesEmptyHint = "No custom categories yet — add your first one below.",
-    categoryExistsError = "This category already exists"
+    categoryExistsError = "This category already exists",
+    moveUpContentDescription = "Move task up",
+    moveDownContentDescription = "Move task down",
+    notificationSoundLabel = "Notification sound",
+    soundDefault = "Default",
+    soundAlarm = "Alarm",
+    soundRingtone = "Ringtone",
+    soundSilent = "Silent",
+    pickCustomSound = "Choose phone sound"
 )
 
 private val EsStrings = AppStrings(
@@ -451,6 +478,7 @@ private val EsStrings = AppStrings(
     pomodoroFocus = "Enfoque (Pomodoro)",
     pomodoroPaused = "Pausa",
     addFiveMinutes = "+5 min",
+    minusFiveMinutes = "-5 min",
     pause = "Pausa",
     resume = "Reanudar",
     stop = "Detener",
@@ -515,7 +543,15 @@ private val EsStrings = AppStrings(
     removeCategoryContentDescription = "Eliminar categoría",
     builtInCategoriesHint = "Las categorías integradas se traducen automáticamente al cambiar de idioma.",
     customCategoriesEmptyHint = "Aún no hay categorías propias: añade la primera abajo.",
-    categoryExistsError = "Esta categoría ya existe"
+    categoryExistsError = "Esta categoría ya existe",
+    moveUpContentDescription = "Subir tarea",
+    moveDownContentDescription = "Bajar tarea",
+    notificationSoundLabel = "Sonido de notificación",
+    soundDefault = "Normal",
+    soundAlarm = "Alarma",
+    soundRingtone = "Tono",
+    soundSilent = "Silencio",
+    pickCustomSound = "Elegir sonido del teléfono"
 )
 
 fun stringsFor(language: AppLanguage): AppStrings = when (language) {

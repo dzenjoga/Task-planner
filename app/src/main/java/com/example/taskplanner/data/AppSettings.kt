@@ -9,6 +9,14 @@ enum class ThemeMode {
     DARK
 }
 
+enum class NotificationSound {
+    DEFAULT,
+    ALARM,
+    RINGTONE,
+    SILENT,
+    CUSTOM
+}
+
 enum class AppLanguage(val code: String, val nativeLabel: String) {
     RU("ru", "Русский"),
     EN("en", "English"),
@@ -25,6 +33,9 @@ data class AppSettings(
     val language: AppLanguage = AppLanguage.RU,
     val pomodoroMinutes: Int = 30,
     val notificationsEnabled: Boolean = true,
+    val notificationSound: NotificationSound = NotificationSound.DEFAULT,
+    val notificationSoundUri: String = "",
+    val notificationSoundLabel: String = "",
     val showProgressCard: Boolean = true,
     val defaultPriority: TaskPriority = TaskPriority.MEDIUM,
     val defaultCategory: TaskCategory = TaskCategory.PERSONAL,
@@ -40,6 +51,9 @@ class SettingsRepository(context: Context) {
         val langCode = prefs.getString(KEY_LANGUAGE, AppLanguage.RU.code)
         val pomoMinutes = prefs.getInt(KEY_POMODORO_MINUTES, 30)
         val notifications = prefs.getBoolean(KEY_NOTIFICATIONS, true)
+        val soundName = prefs.getString(KEY_NOTIFICATION_SOUND, NotificationSound.DEFAULT.name)
+        val soundUri = prefs.getString(KEY_NOTIFICATION_SOUND_URI, "").orEmpty()
+        val soundLabel = prefs.getString(KEY_NOTIFICATION_SOUND_LABEL, "").orEmpty()
         val showProgress = prefs.getBoolean(KEY_SHOW_PROGRESS, true)
         val priorityName = prefs.getString(KEY_DEFAULT_PRIORITY, TaskPriority.MEDIUM.name)
         val categoryName = prefs.getString(KEY_DEFAULT_CATEGORY, TaskCategory.PERSONAL.name)
@@ -73,6 +87,10 @@ class SettingsRepository(context: Context) {
             language = AppLanguage.fromCode(langCode),
             pomodoroMinutes = pomoMinutes.takeIf { it in ALLOWED_POMODORO_MINUTES } ?: 30,
             notificationsEnabled = notifications,
+            notificationSound = NotificationSound.entries.firstOrNull { it.name == soundName }
+                ?: NotificationSound.DEFAULT,
+            notificationSoundUri = soundUri,
+            notificationSoundLabel = soundLabel,
             showProgressCard = showProgress,
             defaultPriority = TaskPriority.entries.firstOrNull { it.name == priorityName }
                 ?: TaskPriority.MEDIUM,
@@ -96,6 +114,9 @@ class SettingsRepository(context: Context) {
             .putString(KEY_LANGUAGE, settings.language.code)
             .putInt(KEY_POMODORO_MINUTES, settings.pomodoroMinutes)
             .putBoolean(KEY_NOTIFICATIONS, settings.notificationsEnabled)
+            .putString(KEY_NOTIFICATION_SOUND, settings.notificationSound.name)
+            .putString(KEY_NOTIFICATION_SOUND_URI, settings.notificationSoundUri)
+            .putString(KEY_NOTIFICATION_SOUND_LABEL, settings.notificationSoundLabel)
             .putBoolean(KEY_SHOW_PROGRESS, settings.showProgressCard)
             .putString(KEY_DEFAULT_PRIORITY, settings.defaultPriority.name)
             .putString(KEY_DEFAULT_CATEGORY, settings.defaultCategory.name)
@@ -116,6 +137,9 @@ class SettingsRepository(context: Context) {
         private const val KEY_LANGUAGE = "settings_language"
         private const val KEY_POMODORO_MINUTES = "settings_pomodoro_minutes"
         private const val KEY_NOTIFICATIONS = "settings_notifications_enabled"
+        private const val KEY_NOTIFICATION_SOUND = "settings_notification_sound"
+        private const val KEY_NOTIFICATION_SOUND_URI = "settings_notification_sound_uri"
+        private const val KEY_NOTIFICATION_SOUND_LABEL = "settings_notification_sound_label"
         private const val KEY_SHOW_PROGRESS = "settings_show_progress"
         private const val KEY_DEFAULT_PRIORITY = "settings_default_priority"
         private const val KEY_DEFAULT_CATEGORY = "settings_default_category"

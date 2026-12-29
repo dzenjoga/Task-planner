@@ -4,6 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#2563EB" />
+  <link rel="icon" type="image/png" href="./icon.png" />
+  <link rel="apple-touch-icon" href="./icon.png" />
   <link rel="manifest" href="./manifest.webmanifest" />
   <title>GTD — превью Android-приложения (S22 360px)</title>
   <style>
@@ -543,6 +545,7 @@
           </div>
           <div class="bar"><div class="bar-fill" id="pomodoroFill" style="width:100%"></div></div>
           <div class="pomodoro-actions">
+            <button class="mini-btn" id="pomoMinus5">-5 мин</button>
             <button class="mini-btn" id="pomoPlus5">+5 мин</button>
             <button class="mini-btn" id="pomoPause">Пауза</button>
             <button class="mini-btn" id="pomoStop">Стоп</button>
@@ -580,8 +583,8 @@
   <div class="modal-backdrop hidden" id="modalBackdrop">
     <div class="modal">
       <h2 id="modalTitle">Новая задача</h2>
-      <input type="text" id="fTitle" class="field" placeholder="Название задачи" />
-      <textarea id="fNote" class="field" rows="2" placeholder="Заметка (необязательно)"></textarea>
+      <input type="text" id="fTitle" class="field" autocapitalize="sentences" placeholder="Название задачи" />
+      <textarea id="fNote" class="field" rows="2" autocapitalize="sentences" placeholder="Заметка (необязательно)"></textarea>
 
       <div class="label" id="lblPriority">Приоритет</div>
       <div class="row-chips" id="fPriority"></div>
@@ -589,7 +592,7 @@
       <div class="label" id="lblCategory">Категория</div>
       <div class="row-chips" id="fCategory"></div>
       <div class="sub-add-row hidden" id="fNewCatRow" style="margin-bottom:6px;">
-        <input type="text" id="fNewCat" class="field" placeholder="Новая категория" />
+        <input type="text" id="fNewCat" class="field" autocapitalize="sentences" placeholder="Новая категория" />
         <button class="mini-btn" id="addModalCatBtn" type="button">+</button>
       </div>
       <div id="fNewCatError" style="font-size:12px;color:var(--danger);margin-bottom:6px;"></div>
@@ -604,7 +607,7 @@
       <div class="label" id="lblSubtasks">Подзадачи</div>
       <div id="fSubList"></div>
       <div class="sub-add-row">
-        <input type="text" id="fNewSub" class="field" placeholder="Добавить подзадачу" />
+        <input type="text" id="fNewSub" class="field" autocapitalize="sentences" placeholder="Добавить подзадачу" />
         <button class="mini-btn" id="addSubBtn" type="button">+</button>
       </div>
 
@@ -650,7 +653,7 @@
         remPrefix: "Уведомление",
         subtasksBadge: (d, t) => `Подзадачи ${d}/${t}`,
         pomoFocus: "Фокус (Помодоро)", pomoPaused: "Пауза",
-        plus5: "+5 мин", pause: "Пауза", resume: "Старт", stop: "Стоп",
+        plus5: "+5 мин", minus5: "-5 мин", pause: "Пауза", resume: "Старт", stop: "Стоп",
         pomoDoneTitle: "Помодоро завершён!", remTitle: "Напоминание о задаче",
         newTask: "Новая задача", editTask: "Редактировать задачу",
         titlePh: "Название задачи", notePh: "Заметка (необязательно)",
@@ -665,6 +668,8 @@
         pomoHint: "Длительность фокус-сессии по умолчанию",
         minShort: m => `${m} мин`,
         secNotify: "🔔 Уведомления",
+        soundLabel: "Звук уведомления",
+        sounds: { DEFAULT: "Обычный", ALARM: "Будильник", RINGTONE: "Мелодия", SILENT: "Без звука" },
         enableNotify: "Напоминания и уведомления",
         enableNotifySub: "Получать сигналы о сроках задач и таймере",
         testNotify: "Проверить уведомление",
@@ -705,7 +710,7 @@
         remPrefix: "Reminder",
         subtasksBadge: (d, t) => `Subtasks ${d}/${t}`,
         pomoFocus: "Focus (Pomodoro)", pomoPaused: "Paused",
-        plus5: "+5 min", pause: "Pause", resume: "Start", stop: "Stop",
+        plus5: "+5 min", minus5: "-5 min", pause: "Pause", resume: "Start", stop: "Stop",
         pomoDoneTitle: "Pomodoro complete!", remTitle: "Task reminder",
         newTask: "New task", editTask: "Edit task",
         titlePh: "Task title", notePh: "Note (optional)",
@@ -720,6 +725,8 @@
         pomoHint: "Default focus session duration",
         minShort: m => `${m} min`,
         secNotify: "🔔 Notifications",
+        soundLabel: "Notification sound",
+        sounds: { DEFAULT: "Default", ALARM: "Alarm", RINGTONE: "Ringtone", SILENT: "Silent" },
         enableNotify: "Reminders & notifications",
         enableNotifySub: "Receive alerts for due tasks and timers",
         testNotify: "Send test notification",
@@ -760,7 +767,7 @@
         remPrefix: "Recordatorio",
         subtasksBadge: (d, t) => `Subtareas ${d}/${t}`,
         pomoFocus: "Enfoque (Pomodoro)", pomoPaused: "Pausa",
-        plus5: "+5 min", pause: "Pausa", resume: "Iniciar", stop: "Detener",
+        plus5: "+5 min", minus5: "-5 min", pause: "Pausa", resume: "Iniciar", stop: "Detener",
         pomoDoneTitle: "¡Pomodoro completado!", remTitle: "Recordatorio de tarea",
         newTask: "Nueva tarea", editTask: "Editar tarea",
         titlePh: "Título de la tarea", notePh: "Nota (opcional)",
@@ -775,6 +782,8 @@
         pomoHint: "Duración predeterminada de la sesión",
         minShort: m => `${m} min`,
         secNotify: "🔔 Notificaciones",
+        soundLabel: "Sonido de notificación",
+        sounds: { DEFAULT: "Normal", ALARM: "Alarma", RINGTONE: "Tono", SILENT: "Silencio" },
         enableNotify: "Recordatorios y notificaciones",
         enableNotifySub: "Recibir avisos de tareas y temporizador",
         testNotify: "Probar notificación",
@@ -806,6 +815,7 @@
       language: "ru",
       pomodoroMinutes: 30,
       notificationsEnabled: true,
+      notificationSound: "DEFAULT",
       showProgressCard: true,
       defaultPriority: "MEDIUM",
       defaultCategory: "PERSONAL",
@@ -903,19 +913,21 @@
       el._t = setTimeout(() => el.classList.add("hidden"), 4000);
     }
 
-    function playChime() {
+    function playChime(soundOverride) {
+      const mode = soundOverride || settings.notificationSound || "DEFAULT";
+      if (mode === "SILENT") return;
       try {
         const ctx = new (window.AudioContext || window.webkitAudioContext)();
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
-        osc.type = "sine";
-        osc.frequency.value = 660;
-        gain.gain.setValueAtTime(0.08, ctx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.6);
+        osc.type = mode === "ALARM" ? "square" : (mode === "RINGTONE" ? "triangle" : "sine");
+        osc.frequency.value = mode === "ALARM" ? 880 : (mode === "RINGTONE" ? 523.25 : 660);
+        gain.gain.setValueAtTime(mode === "ALARM" ? 0.05 : 0.08, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.55);
         osc.connect(gain);
         gain.connect(ctx.destination);
         osc.start();
-        osc.stop(ctx.currentTime + 0.6);
+        osc.stop(ctx.currentTime + 0.55);
       } catch {}
     }
 
@@ -1045,6 +1057,8 @@
       document.getElementById("pomodoroTask").textContent = task ? task.title : "—";
       document.getElementById("pomodoroTime").textContent = formatTimer(pomoRem);
       document.getElementById("pomodoroFill").style.width = `${Math.max(0, (pomoRem / pomoTotal) * 100)}%`;
+      document.getElementById("pomoMinus5").textContent = s.minus5;
+      document.getElementById("pomoMinus5").disabled = pomoRem <= 60;
       document.getElementById("pomoPlus5").textContent = s.plus5;
       document.getElementById("pomoPause").textContent = pomoRunning ? s.pause : s.resume;
       document.getElementById("pomoStop").textContent = s.stop;
@@ -1096,11 +1110,32 @@
         .filter(x => !q || x.title.toLowerCase().includes(q) || (x.note || "").toLowerCase().includes(q) || (s.categories[x.category] || "").toLowerCase().includes(q) || (x.customCategory || "").toLowerCase().includes(q) || (x.subTasks || []).some(sub => sub.title.toLowerCase().includes(q)))
         .sort((a, b) => {
           if (a.done !== b.done) return a.done ? 1 : -1;
-          const pa = PRIORITY_ORDER[a.priority] ?? 1;
-          const pb = PRIORITY_ORDER[b.priority] ?? 1;
-          if (pa !== pb) return pa - pb;
-          return (a.due || "9999-99-99").localeCompare(b.due || "9999-99-99") || b.createdAt - a.createdAt;
+          const oa = a.sortOrder ?? 0;
+          const ob = b.sortOrder ?? 0;
+          if (oa !== ob) return oa - ob;
+          return b.createdAt - a.createdAt;
         });
+
+      const activeGroup = visible.filter(x => !x.done);
+      const doneGroup = visible.filter(x => x.done);
+      function moveTaskPreview(taskId, delta, group) {
+        const ci = group.findIndex(x => x.id === taskId);
+        const ti = ci + delta;
+        if (ci === -1 || ti < 0 || ti >= group.length) return;
+        const reordered = group.slice();
+        const [moved] = reordered.splice(ci, 1);
+        reordered.splice(ti, 0, moved);
+        const sortedAll = tasks.slice().sort((a, b) => (a.done !== b.done ? (a.done ? 1 : -1) : ((a.sortOrder ?? 0) - (b.sortOrder ?? 0) || b.createdAt - a.createdAt)));
+        const ids = new Set(group.map(x => x.id));
+        const map = {};
+        let cur = 0;
+        sortedAll.forEach((item, idx) => {
+          if (ids.has(item.id)) { map[reordered[cur++].id] = idx; }
+          else { map[item.id] = idx; }
+        });
+        tasks = tasks.map(x => ({ ...x, sortOrder: map[x.id] ?? x.sortOrder ?? 0 }));
+        save();
+      }
 
       const list = document.getElementById("taskList");
       const empty = document.getElementById("emptyState");
@@ -1176,6 +1211,27 @@
         main.append(chk, body, timerBtn, del);
         card.appendChild(main);
 
+        const group = task.done ? doneGroup : activeGroup;
+        const idxInGroup = group.findIndex(x => x.id === task.id);
+        if (group.length > 1) {
+          const reorderRow = document.createElement("div");
+          reorderRow.style.cssText = "display:flex;justify-content:flex-end;gap:4px;margin-top:4px;";
+          const upBtn = document.createElement("button");
+          upBtn.className = "icon-btn";
+          upBtn.style.cssText = "width:28px;height:28px;font-size:13px;";
+          upBtn.textContent = "↑";
+          upBtn.disabled = idxInGroup <= 0;
+          upBtn.onclick = (e) => { e.stopPropagation(); moveTaskPreview(task.id, -1, group); };
+          const dnBtn = document.createElement("button");
+          dnBtn.className = "icon-btn";
+          dnBtn.style.cssText = "width:28px;height:28px;font-size:13px;";
+          dnBtn.textContent = "↓";
+          dnBtn.disabled = idxInGroup >= group.length - 1;
+          dnBtn.onclick = (e) => { e.stopPropagation(); moveTaskPreview(task.id, 1, group); };
+          reorderRow.append(upBtn, dnBtn);
+          card.appendChild(reorderRow);
+        }
+
         if (isExp && subs.length) {
           const sBox = document.createElement("div");
           sBox.className = "subtasks-box";
@@ -1226,6 +1282,8 @@
               <span class="slider"></span>
             </label>
           </div>
+          <div class="label">${s.soundLabel}</div>
+          <div class="row-chips" id="setSoundRow"></div>
           <button class="btn-outline" id="setTestNotifyBtn" ${settings.notificationsEnabled ? "" : "disabled"}>${s.testNotify}</button>
         </div>
         <div class="settings-card">
@@ -1252,7 +1310,7 @@
           <div class="row-chips" id="setBuiltInCats"></div>
           <div id="setCustomCatsList" style="margin:8px 0;"></div>
           <div class="sub-add-row">
-            <input type="text" id="setNewCatInput" class="field" placeholder="${s.newCatPh}" />
+            <input type="text" id="setNewCatInput" class="field" autocapitalize="sentences" placeholder="${s.newCatPh}" />
             <button class="mini-btn" id="setAddCatBtn" type="button">+</button>
           </div>
           <div id="setCatError" style="font-size:12px;color:var(--danger);margin-top:4px;"></div>
@@ -1264,7 +1322,7 @@
           </button>
           <button class="btn-outline danger" id="setResetBtn">${s.resetSettings}</button>
         </div>
-        <div class="version-foot">${s.version("1.1.0")}</div>
+        <div class="version-foot">${s.version("1.2.0")}</div>
       `;
 
       const langRow = document.getElementById("setLangRow");
@@ -1360,6 +1418,18 @@
         saveSettings({ ...settings, notificationsEnabled: e.target.checked });
         if (e.target.checked) requestNotifyPermission();
       };
+      const soundRow = document.getElementById("setSoundRow");
+      ["DEFAULT", "ALARM", "RINGTONE", "SILENT"].forEach(snd => {
+        const b = document.createElement("button");
+        b.className = "chip" + ((settings.notificationSound || "DEFAULT") === snd ? " active" : "");
+        b.textContent = s.sounds[snd];
+        b.onclick = () => {
+          saveSettings({ ...settings, notificationSound: snd });
+          playChime(snd);
+        };
+        soundRow.appendChild(b);
+      });
+
       document.getElementById("setTestNotifyBtn").onclick = () => {
         triggerNotification(s.testNotifyTitle, s.testNotifyBody);
       };
@@ -1536,6 +1606,12 @@
     document.getElementById("pomoPause").onclick = () => {
       if (!pomoTaskId) return;
       pomoRunning = !pomoRunning;
+      renderPomodoro();
+    };
+    document.getElementById("pomoMinus5").onclick = () => {
+      const nextRem = Math.max(60, pomoRem - 300);
+      pomoRem = nextRem;
+      pomoTotal = Math.max(nextRem, pomoTotal - 300);
       renderPomodoro();
     };
     document.getElementById("pomoPlus5").onclick = () => {

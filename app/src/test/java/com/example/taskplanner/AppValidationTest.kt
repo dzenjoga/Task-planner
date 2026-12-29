@@ -2,6 +2,7 @@ package com.example.taskplanner
 
 import com.example.taskplanner.data.AppLanguage
 import com.example.taskplanner.data.AppSettings
+import com.example.taskplanner.data.NotificationSound
 import com.example.taskplanner.data.TaskCategory
 import com.example.taskplanner.data.TaskItem
 import com.example.taskplanner.data.TaskPriority
@@ -26,13 +27,23 @@ class AppValidationTest {
             assertTrue(s.completedSummary(2, 5).contains("5"))
             assertTrue(s.subtasksBadge(1, 3).contains("1/3"))
             assertTrue(s.minutesShort(25).contains("25"))
+            assertTrue(s.minusFiveMinutes.contains("5"))
+            assertTrue(s.addFiveMinutes.contains("5"))
+            assertTrue(s.moveUpContentDescription.isNotBlank())
+            assertTrue(s.moveDownContentDescription.isNotBlank())
+            assertTrue(s.notificationSoundLabel.isNotBlank())
+            assertTrue(s.soundDefault.isNotBlank())
+            assertTrue(s.soundAlarm.isNotBlank())
+            assertTrue(s.soundRingtone.isNotBlank())
+            assertTrue(s.soundSilent.isNotBlank())
+            assertTrue(s.pickCustomSound.isNotBlank())
             assertTrue(s.timerFinishedBody(30, "Test").contains("30"))
             assertTrue(s.timerFinishedBody(30, "Test").contains("Test"))
             assertTrue(s.pomodoroDoneBody("Focus").contains("Focus"))
             assertTrue(s.timeIsUp("Sprint").contains("Sprint"))
             assertTrue(s.clearCompletedConfirmBody(4).contains("4"))
             assertTrue(s.clearedCompletedSnackbar(4).contains("4"))
-            assertTrue(s.versionLabel("1.1.0").contains("1.1.0"))
+            assertTrue(s.versionLabel("1.2.0").contains("1.2.0"))
             TaskPriority.entries.forEach { p ->
                 assertTrue(s.priorityLabel(p).isNotBlank())
             }
@@ -66,6 +77,7 @@ class AppValidationTest {
             customCategoryName = "Спорт"
         )
         assertEquals("Спорт", customTask.customCategoryName)
+        assertEquals(0, legacyTask.sortOrder)
     }
 
     @Test
@@ -75,6 +87,7 @@ class AppValidationTest {
         assertEquals(AppLanguage.RU, settings.language)
         assertEquals(30, settings.pomodoroMinutes)
         assertTrue(settings.notificationsEnabled)
+        assertEquals(NotificationSound.DEFAULT, settings.notificationSound)
         assertTrue(settings.showProgressCard)
         assertEquals("", settings.defaultCustomCategory)
         assertTrue(settings.customCategories.isEmpty())

@@ -55,7 +55,8 @@ class TaskRepository(context: Context) {
                             reminderAtMillis = if (reminderVal > 0L) reminderVal else null,
                             subTasks = subTasks,
                             isDone = obj.optBoolean("isDone", false),
-                            createdAt = obj.optLong("createdAt", System.currentTimeMillis())
+                            createdAt = obj.optLong("createdAt", System.currentTimeMillis()),
+                            sortOrder = obj.optInt("sortOrder", i)
                         )
                     )
                 }
@@ -87,6 +88,7 @@ class TaskRepository(context: Context) {
                 .put("subTasks", subArray)
                 .put("isDone", task.isDone)
                 .put("createdAt", task.createdAt)
+                .put("sortOrder", task.sortOrder)
             array.put(obj)
         }
         prefs.edit().putString(KEY_TASKS, array.toString()).apply()

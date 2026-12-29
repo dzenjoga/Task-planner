@@ -28,9 +28,12 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowDownward
+import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteOutline
@@ -81,6 +84,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -132,11 +136,13 @@ fun TaskPlannerApp(
         contract = ActivityResultContracts.RequestPermission()
     ) { }
 
-    fun ensureNotificationPermission() {
+    fun ensureNotificationPermission(currentSettings: AppSettings = settings) {
         NotificationHelper.ensureChannel(
             context = context,
             channelName = strings.notificationChannelName,
-            channelDescription = strings.notificationChannelDescription
+            channelDescription = strings.notificationChannelDescription,
+            sound = currentSettings.notificationSound,
+            customSoundUri = currentSettings.notificationSoundUri
         )
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val granted = ContextCompat.checkSelfPermission(
@@ -172,17 +178,45 @@ fun TaskPlannerApp(
         }
     }
 
-    LaunchedEffect(settings.language) {
+    LaunchedEffect(settings.language, settings.notificationSound, settings.notificationSoundUri) {
         NotificationHelper.ensureChannel(
             context = context,
             channelName = strings.notificationChannelName,
-            channelDescription = strings.notificationChannelDescription
+            channelDescription = strings.notificationChannelDescription,
+            sound = settings.notificationSound,
+            customSoundUri = settings.notificationSoundUri
         )
     }
 
     fun updateTasks(newList: List<TaskItem>) {
         tasks = newList
         repository.saveTasks(newList)
+    }
+
+    fun moveTask(taskId: String, delta: Int, groupTasks: List<TaskItem>) {
+        val currentIdx = groupTasks.indexOfFirst { it.id == taskId }
+        val targetIdx = currentIdx + delta
+        if (currentIdx == -1 || targetIdx !in groupTasks.indices) return
+        val mutableGroup = groupTasks.toMutableList()
+        val moved = mutableGroup.removeAt(currentIdx)
+        mutableGroup.add(targetIdx, moved)
+        val sortedAll = tasks.sortedWith(
+            compareBy<TaskItem> { it.isDone }
+                .thenBy { it.sortOrder }
+                .thenByDescending { it.createdAt }
+        )
+        val groupIds = groupTasks.map { it.id }.toSet()
+        val orderMap = mutableMapOf<String, Int>()
+        var groupCursor = 0
+        sortedAll.forEachIndexed { idx, item ->
+            if (item.id in groupIds) {
+                orderMap[mutableGroup[groupCursor].id] = idx
+                groupCursor += 1
+            } else {
+                orderMap[item.id] = idx
+            }
+        }
+        updateTasks(tasks.map { it.copy(sortOrder = orderMap[it.id] ?: it.sortOrder) })
     }
 
     fun categoryExists(name: String): Boolean {
@@ -230,13 +264,13 @@ fun TaskPlannerApp(
         }
     }
 
-    fun syncAllAlarms(enabled: Boolean, currentStrings: AppStrings, currentTasks: List<TaskItem>) {
+    fun syncAllAlarms(currentSettings: AppSettings, currentStrings: AppStrings, currentTasks: List<TaskItem>) {
         val now = System.currentTimeMillis()
-        if (!enabled) {
+        if (!currentSettings.notificationsEnabled) {
             currentTasks.forEach { NotificationHelper.cancelAlarm(context, it.id) }
             NotificationHelper.cancelAlarm(context, POMODORO_ALARM_KEY)
         } else {
-            ensureNotificationPermission()
+            ensureNotificationPermission(currentSettings)
             currentTasks.forEach { task ->
                 val rem = task.reminderAtMillis
                 if (!task.isDone && rem != null && rem > now) {
@@ -245,7 +279,9 @@ fun TaskPlannerApp(
                         taskId = task.id,
                         title = currentStrings.reminderNotificationTitle,
                         body = task.title,
-                        triggerAtMillis = rem
+                        triggerAtMillis = rem,
+                        sound = currentSettings.notificationSound,
+                        customSoundUri = currentSettings.notificationSoundUri
                     )
                 }
             }
@@ -254,8 +290,10 @@ fun TaskPlannerApp(
                     context = context,
                     taskId = POMODORO_ALARM_KEY,
                     title = currentStrings.timerFinishedTitle,
-                    body = currentStrings.timerFinishedBody(settings.pomodoroMinutes, timerTaskTitle),
-                    triggerAtMillis = now + timerRemainingSeconds * 1000L
+                    body = currentStrings.timerFinishedBody(currentSettings.pomodoroMinutes, timerTaskTitle),
+                    triggerAtMillis = now + timerRemainingSeconds * 1000L,
+                    sound = currentSettings.notificationSound,
+                    customSoundUri = currentSettings.notificationSoundUri
                 )
             }
         }
@@ -273,7 +311,9 @@ fun TaskPlannerApp(
                     taskId = POMODORO_ALARM_KEY,
                     title = strings.timerFinishedTitle,
                     body = strings.timerFinishedBody(settings.pomodoroMinutes, task.title),
-                    triggerAtMillis = System.currentTimeMillis() + timerRemainingSeconds * 1000L
+                    triggerAtMillis = System.currentTimeMillis() + timerRemainingSeconds * 1000L,
+                    sound = settings.notificationSound,
+                    customSoundUri = settings.notificationSoundUri
                 )
             } else {
                 NotificationHelper.cancelAlarm(context, POMODORO_ALARM_KEY)
@@ -290,7 +330,9 @@ fun TaskPlannerApp(
                     taskId = POMODORO_ALARM_KEY,
                     title = strings.timerFinishedTitle,
                     body = strings.timerFinishedBody(settings.pomodoroMinutes, task.title),
-                    triggerAtMillis = System.currentTimeMillis() + defaultPomodoroSeconds * 1000L
+                    triggerAtMillis = System.currentTimeMillis() + defaultPomodoroSeconds * 1000L,
+                    sound = settings.notificationSound,
+                    customSoundUri = settings.notificationSoundUri
                 )
             }
         }
@@ -319,7 +361,9 @@ fun TaskPlannerApp(
                             context = context,
                             id = 2001,
                             title = strings.pomodoroDoneTitle,
-                            body = strings.pomodoroDoneBody(finishedTitle)
+                            body = strings.pomodoroDoneBody(finishedTitle),
+                            sound = settings.notificationSound,
+                            customSoundUri = settings.notificationSoundUri
                         )
                     }
                     scope.launch {
@@ -348,10 +392,13 @@ fun TaskPlannerApp(
             snackbarHostState = snackbarHostState,
             onBack = { showSettings = false },
             onSettingsChange = { updated ->
-                val notificationsChanged = updated.notificationsEnabled != settings.notificationsEnabled
+                val alarmRelevantChanged =
+                    updated.notificationsEnabled != settings.notificationsEnabled ||
+                        updated.notificationSound != settings.notificationSound ||
+                        updated.notificationSoundUri != settings.notificationSoundUri
                 onSettingsChange(updated)
-                if (notificationsChanged) {
-                    syncAllAlarms(updated.notificationsEnabled, stringsFor(updated.language), tasks)
+                if (alarmRelevantChanged) {
+                    syncAllAlarms(updated, stringsFor(updated.language), tasks)
                 }
             },
             onTestNotification = {
@@ -360,7 +407,9 @@ fun TaskPlannerApp(
                     context = context,
                     id = 3001,
                     title = strings.testNotificationTitle,
-                    body = strings.testNotificationBody
+                    body = strings.testNotificationBody,
+                    sound = settings.notificationSound,
+                    customSoundUri = settings.notificationSoundUri
                 )
                 scope.launch {
                     snackbarHostState.showSnackbar(
@@ -389,7 +438,7 @@ fun TaskPlannerApp(
             },
             onResetSettings = {
                 val defaults = onResetSettings()
-                syncAllAlarms(defaults.notificationsEnabled, stringsFor(defaults.language), tasks)
+                syncAllAlarms(defaults, stringsFor(defaults.language), tasks)
                 scope.launch {
                     snackbarHostState.showSnackbar(
                         message = stringsFor(defaults.language).settingsResetDone,
@@ -428,8 +477,7 @@ fun TaskPlannerApp(
             }
             .sortedWith(
                 compareBy<TaskItem> { it.isDone }
-                    .thenBy { it.priority.sortOrder }
-                    .thenBy { if (it.dueDateKey.isBlank()) "9999-99-99" else it.dueDateKey }
+                    .thenBy { it.sortOrder }
                     .thenByDescending { it.createdAt }
             )
     }
@@ -515,6 +563,22 @@ fun TaskPlannerApp(
                         val active = tasks.firstOrNull { it.id == timerTaskId }
                         if (active != null) startPomodoroFor(active)
                     },
+                    onMinusFiveMinutes = {
+                        val nextRem = (timerRemainingSeconds - 5 * 60).coerceAtLeast(60)
+                        timerRemainingSeconds = nextRem
+                        timerTotalSeconds = (timerTotalSeconds - 5 * 60).coerceAtLeast(nextRem)
+                        if (timerRunning && settings.notificationsEnabled) {
+                            NotificationHelper.scheduleAlarm(
+                                context = context,
+                                taskId = POMODORO_ALARM_KEY,
+                                title = strings.timerFinishedTitle,
+                                body = strings.pomodoroDoneBody(timerTaskTitle),
+                                triggerAtMillis = System.currentTimeMillis() + timerRemainingSeconds * 1000L,
+                                sound = settings.notificationSound,
+                                customSoundUri = settings.notificationSoundUri
+                            )
+                        }
+                    },
                     onAddFiveMinutes = {
                         timerRemainingSeconds += 5 * 60
                         timerTotalSeconds += 5 * 60
@@ -524,7 +588,9 @@ fun TaskPlannerApp(
                                 taskId = POMODORO_ALARM_KEY,
                                 title = strings.timerFinishedTitle,
                                 body = strings.pomodoroDoneBody(timerTaskTitle),
-                                triggerAtMillis = System.currentTimeMillis() + timerRemainingSeconds * 1000L
+                                triggerAtMillis = System.currentTimeMillis() + timerRemainingSeconds * 1000L,
+                                sound = settings.notificationSound,
+                                customSoundUri = settings.notificationSoundUri
                             )
                         }
                     },
@@ -615,9 +681,15 @@ fun TaskPlannerApp(
                     contentPadding = PaddingValues(bottom = 96.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
+                    val activeVisible = visibleTasks.filterNot { it.isDone }
+                    val doneVisible = visibleTasks.filter { it.isDone }
                     items(visibleTasks, key = { it.id }) { task ->
                         val isExpanded = expandedTaskIds.contains(task.id)
                         val isTimerActive = timerTaskId == task.id
+                        val group = if (task.isDone) doneVisible else activeVisible
+                        val idxInGroup = group.indexOfFirst { it.id == task.id }
+                        val canMoveUp = idxInGroup > 0
+                        val canMoveDown = idxInGroup in 0 until group.lastIndex
                         TaskCard(
                             task = task,
                             strings = strings,
@@ -625,6 +697,10 @@ fun TaskPlannerApp(
                             isTimerActive = isTimerActive,
                             timerRunning = isTimerActive && timerRunning,
                             timerRemainingSeconds = if (isTimerActive) timerRemainingSeconds else defaultPomodoroSeconds,
+                            canMoveUp = canMoveUp,
+                            canMoveDown = canMoveDown,
+                            onMoveUp = { moveTask(task.id, -1, group) },
+                            onMoveDown = { moveTask(task.id, +1, group) },
                             onToggle = {
                                 val nextDone = !task.isDone
                                 if (nextDone) NotificationHelper.cancelAlarm(context, task.id)
@@ -676,7 +752,9 @@ fun TaskPlannerApp(
                                                 deleted.id,
                                                 strings.reminderNotificationTitle,
                                                 deleted.title,
-                                                rem
+                                                rem,
+                                                settings.notificationSound,
+                                                settings.notificationSoundUri
                                             )
                                         }
                                     }
@@ -708,6 +786,7 @@ fun TaskPlannerApp(
                     }
                     val current = editingTask
                     val savedTask = if (current == null) {
+                        val nextOrder = (tasks.minOfOrNull { it.sortOrder } ?: 0) - 1
                         TaskItem(
                             title = cleanTitle,
                             note = note.trim(),
@@ -716,7 +795,8 @@ fun TaskPlannerApp(
                             customCategoryName = customCategoryName,
                             dueDateKey = dueDateKey,
                             reminderAtMillis = reminderAtMillis,
-                            subTasks = subTasks
+                            subTasks = subTasks,
+                            sortOrder = nextOrder
                         )
                     } else {
                         current.copy(
@@ -742,7 +822,9 @@ fun TaskPlannerApp(
                             taskId = savedTask.id,
                             title = strings.reminderNotificationTitle,
                             body = savedTask.title,
-                            triggerAtMillis = savedTask.reminderAtMillis
+                            triggerAtMillis = savedTask.reminderAtMillis,
+                            sound = settings.notificationSound,
+                            customSoundUri = settings.notificationSoundUri
                         )
                     } else {
                         NotificationHelper.cancelAlarm(context, savedTask.id)
@@ -769,6 +851,7 @@ private fun PomodoroBanner(
     totalSeconds: Int,
     isRunning: Boolean,
     onTogglePause: () -> Unit,
+    onMinusFiveMinutes: () -> Unit,
     onAddFiveMinutes: () -> Unit,
     onStop: () -> Unit
 ) {
@@ -831,6 +914,12 @@ private fun PomodoroBanner(
                 horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                TextButton(
+                    onClick = onMinusFiveMinutes,
+                    enabled = remainingSeconds > 60
+                ) {
+                    Text(strings.minusFiveMinutes)
+                }
                 TextButton(onClick = onAddFiveMinutes) {
                     Text(strings.addFiveMinutes)
                 }
@@ -860,6 +949,10 @@ private fun TaskCard(
     isTimerActive: Boolean,
     timerRunning: Boolean,
     timerRemainingSeconds: Int,
+    canMoveUp: Boolean,
+    canMoveDown: Boolean,
+    onMoveUp: () -> Unit,
+    onMoveDown: () -> Unit,
     onToggle: () -> Unit,
     onToggleExpand: () -> Unit,
     onToggleSubTask: (String) -> Unit,
@@ -991,6 +1084,44 @@ private fun TaskCard(
                         contentDescription = strings.deleteContentDescription,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                }
+            }
+
+            if (canMoveUp || canMoveDown) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 4.dp),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(
+                        onClick = onMoveUp,
+                        enabled = canMoveUp,
+                        modifier = Modifier.size(28.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.ArrowUpward,
+                            contentDescription = strings.moveUpContentDescription,
+                            modifier = Modifier.size(16.dp),
+                            tint = if (canMoveUp) MaterialTheme.colorScheme.onSurfaceVariant
+                            else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f)
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(4.dp))
+                    IconButton(
+                        onClick = onMoveDown,
+                        enabled = canMoveDown,
+                        modifier = Modifier.size(28.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.ArrowDownward,
+                            contentDescription = strings.moveDownContentDescription,
+                            modifier = Modifier.size(16.dp),
+                            tint = if (canMoveDown) MaterialTheme.colorScheme.onSurfaceVariant
+                            else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f)
+                        )
+                    }
                 }
             }
 
@@ -1149,6 +1280,9 @@ private fun TaskEditorDialog(
                     onValueChange = { title = it },
                     label = { Text(strings.titleLabel) },
                     singleLine = true,
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.Sentences
+                    ),
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
@@ -1156,6 +1290,9 @@ private fun TaskEditorDialog(
                     onValueChange = { note = it },
                     label = { Text(strings.noteLabel) },
                     maxLines = 3,
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.Sentences
+                    ),
                     modifier = Modifier.fillMaxWidth()
                 )
                 Text(strings.priorityLabel, style = MaterialTheme.typography.labelMedium)
@@ -1242,6 +1379,9 @@ private fun TaskEditorDialog(
                                 placeholder = { Text(strings.newCategoryPlaceholder) },
                                 singleLine = true,
                                 isError = newCategoryError != null,
+                                keyboardOptions = KeyboardOptions(
+                                    capitalization = KeyboardCapitalization.Sentences
+                                ),
                                 modifier = Modifier.weight(1f)
                             )
                             IconButton(
@@ -1360,6 +1500,9 @@ private fun TaskEditorDialog(
                         onValueChange = { newSubTaskTitle = it },
                         placeholder = { Text(strings.addSubtaskPlaceholder) },
                         singleLine = true,
+                        keyboardOptions = KeyboardOptions(
+                            capitalization = KeyboardCapitalization.Sentences
+                        ),
                         modifier = Modifier.weight(1f)
                     )
                     IconButton(

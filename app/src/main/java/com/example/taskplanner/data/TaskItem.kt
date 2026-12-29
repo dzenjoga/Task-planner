@@ -32,5 +32,6 @@ data class TaskItem(
     val reminderAtMillis: Long? = null,
     val subTasks: List<SubTask> = emptyList(),
     val isDone: Boolean = false,
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
+    val sortOrder: Int = 0
 )

@@ -1,5 +1,12 @@
 package com.example.taskplanner.ui
 
+import android.app.Activity
+import android.content.Intent
+import android.media.RingtoneManager
+import android.net.Uri
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -15,14 +22,16 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Label
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteSweep
-import androidx.compose.material.icons.filled.Label
 import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.RestartAlt
@@ -59,18 +68,22 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import com.example.taskplanner.data.AppLanguage
 import com.example.taskplanner.data.AppSettings
+import com.example.taskplanner.data.NotificationSound
 import com.example.taskplanner.data.SettingsRepository
 import com.example.taskplanner.data.TaskCategory
 import com.example.taskplanner.data.TaskPriority
 import com.example.taskplanner.data.ThemeMode
 import com.example.taskplanner.i18n.AppStrings
+import com.example.taskplanner.notifications.NotificationHelper
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -87,9 +100,44 @@ fun SettingsScreen(
     onClearCompleted: () -> Unit,
     onResetSettings: () -> Unit
 ) {
+    val context = LocalContext.current
     var confirmClearDialog by remember { mutableStateOf(false) }
     var newCategoryText by remember { mutableStateOf("") }
     var categoryError by remember { mutableStateOf<String?>(null) }
+
+    val ringtonePickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val uri: Uri? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                result.data?.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI, Uri::class.java)
+            } else {
+                @Suppress("DEPRECATION")
+                result.data?.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
+            }
+            if (uri != null) {
+                val title = runCatching {
+                    RingtoneManager.getRingtone(context, uri)?.getTitle(context)
+                }.getOrNull().orEmpty().ifBlank { strings.pickCustomSound }
+                onSettingsChange(
+                    settings.copy(
+                        notificationSound = NotificationSound.CUSTOM,
+                        notificationSoundUri = uri.toString(),
+                        notificationSoundLabel = title
+                    )
+                )
+                NotificationHelper.previewSound(context, NotificationSound.CUSTOM, uri.toString())
+            } else {
+                onSettingsChange(
+                    settings.copy(
+                        notificationSound = NotificationSound.SILENT,
+                        notificationSoundUri = "",
+                        notificationSoundLabel = ""
+                    )
+                )
+            }
+        }
+    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -232,6 +280,84 @@ fun SettingsScreen(
                     )
                 }
                 Spacer(modifier = Modifier.height(10.dp))
+                Text(
+                    text = strings.notificationSoundLabel,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    val soundChoices = listOf(
+                        NotificationSound.DEFAULT to strings.soundDefault,
+                        NotificationSound.ALARM to strings.soundAlarm,
+                        NotificationSound.RINGTONE to strings.soundRingtone,
+                        NotificationSound.SILENT to strings.soundSilent
+                    )
+                    soundChoices.forEach { (sound, label) ->
+                        FilterChip(
+                            selected = settings.notificationSound == sound,
+                            onClick = {
+                                onSettingsChange(settings.copy(notificationSound = sound))
+                                NotificationHelper.previewSound(context, sound)
+                            },
+                            label = {
+                                Text(text = label, maxLines = 1, softWrap = false)
+                            }
+                        )
+                    }
+                    if (settings.notificationSound == NotificationSound.CUSTOM && settings.notificationSoundLabel.isNotBlank()) {
+                        FilterChip(
+                            selected = true,
+                            onClick = {
+                                NotificationHelper.previewSound(
+                                    context,
+                                    NotificationSound.CUSTOM,
+                                    settings.notificationSoundUri
+                                )
+                            },
+                            label = {
+                                Text(
+                                    text = settings.notificationSoundLabel,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+                OutlinedButton(
+                    onClick = {
+                        val intent = Intent(RingtoneManager.ACTION_RINGTONE_PICKER).apply {
+                            putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_NOTIFICATION)
+                            putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, true)
+                            putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
+                            val existing = NotificationHelper.resolveSoundUri(
+                                settings.notificationSound,
+                                settings.notificationSoundUri
+                            )
+                            putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, existing)
+                        }
+                        ringtonePickerLauncher.launch(intent)
+                    },
+                    enabled = settings.notificationsEnabled,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
+                ) {
+                    Icon(imageVector = Icons.Default.MusicNote, contentDescription = null)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = strings.pickCustomSound,
+                        textAlign = TextAlign.Center,
+                        maxLines = 2
+                    )
+                }
+                Spacer(modifier = Modifier.height(8.dp))
                 OutlinedButton(
                     onClick = onTestNotification,
                     enabled = settings.notificationsEnabled,
@@ -360,7 +486,7 @@ fun SettingsScreen(
             }
 
             SettingsCard(
-                icon = Icons.Default.Label,
+                icon = Icons.AutoMirrored.Filled.Label,
                 title = strings.sectionCategories
             ) {
                 Text(
@@ -444,6 +570,9 @@ fun SettingsScreen(
                         placeholder = { Text(strings.newCategoryPlaceholder) },
                         singleLine = true,
                         isError = categoryError != null,
+                        keyboardOptions = KeyboardOptions(
+                            capitalization = KeyboardCapitalization.Sentences
+                        ),
                         modifier = Modifier.weight(1f)
                     )
                     FilledIconButton(
@@ -519,7 +648,7 @@ fun SettingsScreen(
             }
 
             Text(
-                text = strings.versionLabel("1.1.0"),
+                text = strings.versionLabel("1.2.0"),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
