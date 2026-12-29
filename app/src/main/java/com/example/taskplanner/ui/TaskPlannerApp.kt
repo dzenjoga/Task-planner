@@ -1,8 +1,11 @@
 package com.example.taskplanner.ui
 
 import android.Manifest
+import android.app.Activity
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.speech.RecognizerIntent
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -39,6 +42,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
@@ -61,6 +65,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -108,13 +113,15 @@ private enum class TaskFilter {
     ALL,
     TODAY,
     ACTIVE,
-    DONE;
+    DONE,
+    HIGH_PRIORITY;
 
     fun label(strings: AppStrings): String = when (this) {
         ALL -> strings.filterAll
         TODAY -> strings.filterToday
         ACTIVE -> strings.filterActive
         DONE -> strings.filterDone
+        HIGH_PRIORITY -> strings.filterHighPriority
     }
 }
 
@@ -156,13 +163,78 @@ fun TaskPlannerApp(
     }
 
     var tasks by remember { mutableStateOf(repository.loadTasks()) }
-    var selectedFilter by remember { mutableStateOf(TaskFilter.ALL) }
+    var selectedFilters by remember { mutableStateOf(setOf<TaskFilter>()) }
     var searchVisible by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
     var editingTask by remember { mutableStateOf<TaskItem?>(null) }
+    var prefillTitle by remember { mutableStateOf("") }
     var showEditor by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
     var expandedTaskIds by remember { mutableStateOf(setOf<String>()) }
+
+    val voiceTaskLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val spoken = result.data
+                ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+                ?.firstOrNull()
+                ?.trim()
+                .orEmpty()
+            if (spoken.isNotEmpty()) {
+                val capitalized = spoken.replaceFirstChar { ch ->
+                    if (ch.isLowerCase()) ch.titlecase() else ch.toString()
+                }
+                editingTask = null
+                prefillTitle = capitalized
+                showEditor = true
+            }
+        }
+    }
+
+    fun launchVoiceInput() {
+        val localeTag = when (settings.language.code) {
+            "en" -> "en-US"
+            "es" -> "es-ES"
+            else -> "ru-RU"
+        }
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, localeTag)
+            putExtra(RecognizerIntent.EXTRA_PROMPT, strings.voiceInputPrompt)
+        }
+        runCatching {
+            voiceTaskLauncher.launch(intent)
+        }.onFailure {
+            scope.launch {
+                snackbarHostState.showSnackbar(
+                    message = strings.voiceInputUnavailable,
+                    duration = SnackbarDuration.Short
+                )
+            }
+        }
+    }
+
+    fun toggleFilter(filter: TaskFilter) {
+        selectedFilters = when (filter) {
+            TaskFilter.ALL -> emptySet()
+            TaskFilter.ACTIVE -> if (TaskFilter.ACTIVE in selectedFilters) {
+                selectedFilters - TaskFilter.ACTIVE
+            } else {
+                (selectedFilters - TaskFilter.DONE) + TaskFilter.ACTIVE
+            }
+            TaskFilter.DONE -> if (TaskFilter.DONE in selectedFilters) {
+                selectedFilters - TaskFilter.DONE
+            } else {
+                (selectedFilters - TaskFilter.ACTIVE) + TaskFilter.DONE
+            }
+            else -> if (filter in selectedFilters) {
+                selectedFilters - filter
+            } else {
+                selectedFilters + filter
+            }
+        }
+    }
 
     // Pomodoro state
     var timerTaskId by remember { mutableStateOf<String?>(null) }
@@ -455,16 +527,14 @@ fun TaskPlannerApp(
     val doneCount = tasks.count { it.isDone }
     val progress = if (totalCount == 0) 0f else doneCount.toFloat() / totalCount.toFloat()
 
-    val visibleTasks = remember(tasks, selectedFilter, searchQuery, todayKey, strings) {
+    val visibleTasks = remember(tasks, selectedFilters, searchQuery, todayKey, strings) {
         val q = searchQuery.trim().lowercase()
         tasks
             .filter { task ->
-                when (selectedFilter) {
-                    TaskFilter.ALL -> true
-                    TaskFilter.TODAY -> task.dueDateKey == todayKey
-                    TaskFilter.ACTIVE -> !task.isDone
-                    TaskFilter.DONE -> task.isDone
-                }
+                (TaskFilter.TODAY !in selectedFilters || task.dueDateKey == todayKey) &&
+                    (TaskFilter.ACTIVE !in selectedFilters || !task.isDone) &&
+                    (TaskFilter.DONE !in selectedFilters || task.isDone) &&
+                    (TaskFilter.HIGH_PRIORITY !in selectedFilters || task.priority == TaskPriority.HIGH)
             }
             .filter { task ->
                 q.isEmpty() ||
@@ -521,15 +591,31 @@ fun TaskPlannerApp(
             )
         },
         floatingActionButton = {
-            FloatingActionButton(
-                onClick = {
-                    editingTask = null
-                    showEditor = true
-                },
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Icon(Icons.Default.Add, contentDescription = strings.addTaskContentDescription)
+                SmallFloatingActionButton(
+                    onClick = { launchVoiceInput() },
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Mic,
+                        contentDescription = strings.voiceInputContentDescription
+                    )
+                }
+                FloatingActionButton(
+                    onClick = {
+                        editingTask = null
+                        prefillTitle = ""
+                        showEditor = true
+                    },
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary
+                ) {
+                    Icon(Icons.Default.Add, contentDescription = strings.addTaskContentDescription)
+                }
             }
         }
     ) { innerPadding ->
@@ -647,9 +733,14 @@ fun TaskPlannerApp(
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 TaskFilter.entries.forEach { filter ->
+                    val isSelected = if (filter == TaskFilter.ALL) {
+                        selectedFilters.isEmpty()
+                    } else {
+                        filter in selectedFilters
+                    }
                     FilterChip(
-                        selected = selectedFilter == filter,
-                        onClick = { selectedFilter = filter },
+                        selected = isSelected,
+                        onClick = { toggleFilter(filter) },
                         label = {
                             Text(
                                 text = filter.label(strings),
@@ -770,14 +861,19 @@ fun TaskPlannerApp(
     if (showEditor) {
         TaskEditorDialog(
             initial = editingTask,
+            initialTitleOverride = prefillTitle,
             strings = strings,
+            languageCode = settings.language.code,
             customCategories = settings.customCategories,
             defaultPriority = settings.defaultPriority,
             defaultCategory = settings.defaultCategory,
             defaultCustomCategory = settings.defaultCustomCategory,
             notificationsEnabled = settings.notificationsEnabled,
             onCreateCategory = { addCustomCategory(it) },
-            onDismiss = { showEditor = false },
+            onDismiss = {
+                prefillTitle = ""
+                showEditor = false
+            },
             onSave = { title, note, priority, category, customCategoryName, dueDateKey, reminderAtMillis, subTasks ->
                 val cleanTitle = title.trim()
                 if (cleanTitle.isNotEmpty()) {
@@ -1211,7 +1307,9 @@ private fun TagPill(
 @Composable
 private fun TaskEditorDialog(
     initial: TaskItem?,
+    initialTitleOverride: String = "",
     strings: AppStrings,
+    languageCode: String = "ru",
     customCategories: List<String>,
     defaultPriority: TaskPriority,
     defaultCategory: TaskCategory,
@@ -1221,7 +1319,29 @@ private fun TaskEditorDialog(
     onDismiss: () -> Unit,
     onSave: (String, String, TaskPriority, TaskCategory, String, String, Long?, List<SubTask>) -> Unit
 ) {
-    var title by remember(initial) { mutableStateOf(initial?.title.orEmpty()) }
+    val context = LocalContext.current
+    var title by remember(initial, initialTitleOverride) {
+        mutableStateOf(
+            if (initial == null && initialTitleOverride.isNotBlank()) initialTitleOverride
+            else initial?.title.orEmpty()
+        )
+    }
+    val titleVoiceLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val spoken = result.data
+                ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+                ?.firstOrNull()
+                ?.trim()
+                .orEmpty()
+            if (spoken.isNotEmpty()) {
+                title = spoken.replaceFirstChar { ch ->
+                    if (ch.isLowerCase()) ch.titlecase() else ch.toString()
+                }
+            }
+        }
+    }
     var note by remember(initial) { mutableStateOf(initial?.note.orEmpty()) }
     var priority by remember(initial, defaultPriority) {
         mutableStateOf(initial?.priority ?: defaultPriority)
@@ -1283,6 +1403,28 @@ private fun TaskEditorDialog(
                     keyboardOptions = KeyboardOptions(
                         capitalization = KeyboardCapitalization.Sentences
                     ),
+                    trailingIcon = {
+                        IconButton(
+                            onClick = {
+                                val localeTag = when (languageCode) {
+                                    "en" -> "en-US"
+                                    "es" -> "es-ES"
+                                    else -> "ru-RU"
+                                }
+                                val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                                    putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                                    putExtra(RecognizerIntent.EXTRA_LANGUAGE, localeTag)
+                                    putExtra(RecognizerIntent.EXTRA_PROMPT, strings.voiceInputPrompt)
+                                }
+                                runCatching { titleVoiceLauncher.launch(intent) }
+                            }
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Mic,
+                                contentDescription = strings.voiceInputContentDescription
+                            )
+                        }
+                    },
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(

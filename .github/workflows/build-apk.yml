@@ -35,9 +35,12 @@ jobs:
             echo "ERROR: ANDROID_DEBUG_KEYSTORE_B64 secret is missing!"
             exit 1
           fi
+          KS_PATH="$RUNNER_TEMP/persistent-debug.keystore"
+          printf '%s' "$ANDROID_DEBUG_KEYSTORE_B64" | base64 --decode > "$KS_PATH"
+          echo "ANDROID_DEBUG_KEYSTORE_PATH=$KS_PATH" >> "$GITHUB_ENV"
           mkdir -p "$HOME/.android"
-          printf '%s' "$ANDROID_DEBUG_KEYSTORE_B64" | base64 --decode > "$HOME/.android/debug.keystore"
-          keytool -list -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey
+          cp "$KS_PATH" "$HOME/.android/debug.keystore"
+          keytool -list -keystore "$KS_PATH" -storepass android -alias androiddebugkey
 
       - name: Run unit tests
         run: gradle testDebugUnitTest --no-daemon
@@ -49,7 +52,13 @@ jobs:
         run: |
           BUILD_TOOLS=$(ls -d "$ANDROID_HOME/build-tools/"* | sort -V | tail -n1)
           APK="app/build/outputs/apk/debug/app-debug.apk"
-          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK"
+          CERT_OUT=$("$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK")
+          echo "$CERT_OUT"
+          EXPECTED="a5e4c3089c62803307432e3d10a0c03a17f830598220b1b8ac61c205c6b44043"
+          if ! echo "$CERT_OUT" | grep -iq "$EXPECTED"; then
+            echo "ERROR: APK was NOT signed with the persistent keystore ($EXPECTED)!"
+            exit 1
+          fi
           "$BUILD_TOOLS/aapt2" dump badging "$APK" | grep -E "package:|application-label:|launchable-activity:|sdkVersion:|targetSdkVersion:"
 
       - name: Upload APK artifact

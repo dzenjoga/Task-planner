@@ -31,6 +31,10 @@ class AppValidationTest {
             assertTrue(s.addFiveMinutes.contains("5"))
             assertTrue(s.moveUpContentDescription.isNotBlank())
             assertTrue(s.moveDownContentDescription.isNotBlank())
+            assertTrue(s.filterHighPriority.isNotBlank())
+            assertTrue(s.voiceInputContentDescription.isNotBlank())
+            assertTrue(s.voiceInputPrompt.isNotBlank())
+            assertTrue(s.voiceInputUnavailable.isNotBlank())
             assertTrue(s.notificationSoundLabel.isNotBlank())
             assertTrue(s.soundDefault.isNotBlank())
             assertTrue(s.soundAlarm.isNotBlank())
@@ -43,7 +47,7 @@ class AppValidationTest {
             assertTrue(s.timeIsUp("Sprint").contains("Sprint"))
             assertTrue(s.clearCompletedConfirmBody(4).contains("4"))
             assertTrue(s.clearedCompletedSnackbar(4).contains("4"))
-            assertTrue(s.versionLabel("1.2.0").contains("1.2.0"))
+            assertTrue(s.versionLabel("1.3.0").contains("1.3.0"))
             TaskPriority.entries.forEach { p ->
                 assertTrue(s.priorityLabel(p).isNotBlank())
             }

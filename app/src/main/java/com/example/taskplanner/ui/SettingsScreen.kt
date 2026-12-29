@@ -648,7 +648,7 @@ fun SettingsScreen(
             }
 
             Text(
-                text = strings.versionLabel("1.2.0"),
+                text = strings.versionLabel("1.3.0"),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
