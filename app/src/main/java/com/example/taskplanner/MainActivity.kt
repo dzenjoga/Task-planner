@@ -11,6 +11,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.example.taskplanner.data.SettingsRepository
 import com.example.taskplanner.data.ThemeMode
+import com.example.taskplanner.notifications.NotificationHelper
 import com.example.taskplanner.ui.TaskPlannerApp
 import com.example.taskplanner.ui.theme.TaskPlannerTheme
 
@@ -41,5 +42,10 @@ class MainActivity : ComponentActivity() {
                 )
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        NotificationHelper.clearAllNotifications(this)
     }
 }

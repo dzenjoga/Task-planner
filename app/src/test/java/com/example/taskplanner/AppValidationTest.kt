@@ -32,6 +32,7 @@ class AppValidationTest {
             assertTrue(s.moveUpContentDescription.isNotBlank())
             assertTrue(s.moveDownContentDescription.isNotBlank())
             assertTrue(s.filterHighPriority.isNotBlank())
+            assertTrue("filterHighPriority too long for S22: ${s.filterHighPriority}", s.filterHighPriority.length <= 10)
             assertTrue(s.voiceInputContentDescription.isNotBlank())
             assertTrue(s.voiceInputPrompt.isNotBlank())
             assertTrue(s.voiceInputUnavailable.isNotBlank())
@@ -47,7 +48,7 @@ class AppValidationTest {
             assertTrue(s.timeIsUp("Sprint").contains("Sprint"))
             assertTrue(s.clearCompletedConfirmBody(4).contains("4"))
             assertTrue(s.clearedCompletedSnackbar(4).contains("4"))
-            assertTrue(s.versionLabel("1.3.0").contains("1.3.0"))
+            assertTrue(s.versionLabel("1.4.0").contains("1.4.0"))
             TaskPriority.entries.forEach { p ->
                 assertTrue(s.priorityLabel(p).isNotBlank())
             }

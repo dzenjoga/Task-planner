@@ -180,6 +180,10 @@ object NotificationHelper {
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         alarmManager.cancel(pending)
     }
+
+    fun clearAllNotifications(context: Context) {
+        NotificationManagerCompat.from(context).cancelAll()
+    }
 }
 
 class ReminderReceiver : BroadcastReceiver() {
