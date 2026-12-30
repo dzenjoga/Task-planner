@@ -372,6 +372,7 @@ fun TaskPlannerApp(
     }
 
     fun startPomodoroFor(task: TaskItem) {
+        if (task.isDone) return
         if (settings.notificationsEnabled) {
             ensureNotificationPermission()
         }
@@ -794,7 +795,10 @@ fun TaskPlannerApp(
                             onMoveDown = { moveTask(task.id, +1, group) },
                             onToggle = {
                                 val nextDone = !task.isDone
-                                if (nextDone) NotificationHelper.cancelAlarm(context, task.id)
+                                if (nextDone) {
+                                    NotificationHelper.cancelAlarm(context, task.id)
+                                    if (timerTaskId == task.id) stopPomodoro()
+                                }
                                 updateTasks(
                                     tasks.map {
                                         if (it.id == task.id) it.copy(isDone = nextDone) else it
@@ -1160,16 +1164,18 @@ private fun TaskCard(
                         }
                     }
                 }
-                IconButton(
-                    onClick = onTimerClick,
-                    modifier = Modifier.size(34.dp)
-                ) {
-                    Icon(
-                        imageVector = if (isTimerActive) Icons.Filled.Timer else Icons.Outlined.Timer,
-                        contentDescription = strings.timerContentDescription,
-                        tint = if (isTimerActive) MaterialTheme.colorScheme.primary
-                        else MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                if (!task.isDone) {
+                    IconButton(
+                        onClick = onTimerClick,
+                        modifier = Modifier.size(34.dp)
+                    ) {
+                        Icon(
+                            imageVector = if (isTimerActive) Icons.Filled.Timer else Icons.Outlined.Timer,
+                            contentDescription = strings.timerContentDescription,
+                            tint = if (isTimerActive) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
                 IconButton(
                     onClick = onDelete,

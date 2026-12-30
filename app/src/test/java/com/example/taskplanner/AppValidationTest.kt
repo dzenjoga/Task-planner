@@ -48,7 +48,7 @@ class AppValidationTest {
             assertTrue(s.timeIsUp("Sprint").contains("Sprint"))
             assertTrue(s.clearCompletedConfirmBody(4).contains("4"))
             assertTrue(s.clearedCompletedSnackbar(4).contains("4"))
-            assertTrue(s.versionLabel("1.4.0").contains("1.4.0"))
+            assertTrue(s.versionLabel("1.5.0").contains("1.5.0"))
             TaskPriority.entries.forEach { p ->
                 assertTrue(s.priorityLabel(p).isNotBlank())
             }

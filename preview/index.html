@@ -1011,6 +1011,7 @@
     let pomoRunning = false;
 
     function startPomodoroFor(task) {
+      if (task.done) return;
       if (pomoTaskId === task.id) {
         pomoRunning = !pomoRunning;
       } else {
@@ -1165,7 +1166,17 @@
         chk.className = "check" + (task.done ? " done" : "");
         chk.style.borderColor = color;
         chk.textContent = task.done ? "✓" : "";
-        chk.onclick = (e) => { e.stopPropagation(); task.done = !task.done; save(); };
+        chk.onclick = (e) => {
+          e.stopPropagation();
+          task.done = !task.done;
+          if (task.done && pomoTaskId === task.id) {
+            pomoRunning = false;
+            pomoTaskId = null;
+            pomoTotal = settings.pomodoroMinutes * 60;
+            pomoRem = pomoTotal;
+          }
+          save();
+        };
 
         const body = document.createElement("div");
         body.className = "task-body";
@@ -1208,7 +1219,8 @@
           save();
         };
 
-        main.append(chk, body, timerBtn, del);
+        if (task.done) main.append(chk, body, del);
+        else main.append(chk, body, timerBtn, del);
         card.appendChild(main);
 
         const group = task.done ? doneGroup : activeGroup;
