@@ -37,6 +37,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteOutline
@@ -95,6 +96,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
+import com.example.taskplanner.ai.GeminiApiClient
+import com.example.taskplanner.ai.GeminiChatMessage
+import com.example.taskplanner.ai.GeminiPromptBuilder
+import com.example.taskplanner.ai.GeminiTaskExecutor
 import com.example.taskplanner.data.AppSettings
 import com.example.taskplanner.data.SubTask
 import com.example.taskplanner.data.TaskCategory
@@ -106,6 +111,9 @@ import com.example.taskplanner.i18n.stringsFor
 import com.example.taskplanner.notifications.NotificationHelper
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 private const val POMODORO_ALARM_KEY = "pomodoro_focus_timer"
 
@@ -170,6 +178,11 @@ fun TaskPlannerApp(
     var prefillTitle by remember { mutableStateOf("") }
     var showEditor by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
+    var showAiAssistant by remember { mutableStateOf(false) }
+    var aiMessages by remember { mutableStateOf<List<GeminiChatMessage>>(emptyList()) }
+    var aiLoading by remember { mutableStateOf(false) }
+    var aiLastInteractionId by remember { mutableStateOf<String?>(null) }
+    var aiUndoSnapshot by remember { mutableStateOf<Pair<List<TaskItem>, List<String>>?>(null) }
     var expandedTaskIds by remember { mutableStateOf(setOf<String>()) }
 
     val voiceTaskLauncher = rememberLauncherForActivityResult(
@@ -570,6 +583,14 @@ fun TaskPlannerApp(
                     }
                 },
                 actions = {
+                    IconButton(onClick = { showAiAssistant = true }) {
+                        Icon(
+                            imageVector = Icons.Default.AutoAwesome,
+                            contentDescription = strings.aiOpenContentDescription,
+                            tint = if (settings.geminiApiKey.isNotBlank()) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                     IconButton(onClick = {
                         searchVisible = !searchVisible
                         if (!searchVisible) searchQuery = ""
@@ -932,6 +953,136 @@ fun TaskPlannerApp(
                 }
                 showEditor = false
             }
+        )
+    }
+
+    if (showAiAssistant) {
+        AiAssistantDialog(
+            strings = strings,
+            languageCode = settings.language.code,
+            model = settings.geminiModel,
+            hasApiKey = settings.geminiApiKey.isNotBlank(),
+            messages = aiMessages,
+            isLoading = aiLoading,
+            canUndo = aiUndoSnapshot != null && !aiLoading,
+            onSendMessage = { rawMessage ->
+                val clean = rawMessage.trim()
+                if (clean.isEmpty() || aiLoading || settings.geminiApiKey.isBlank()) return@AiAssistantDialog
+                aiMessages = aiMessages + GeminiChatMessage(isUser = true, text = clean)
+                aiLoading = true
+                val tasksSnapshot = tasks
+                val categoriesSnapshot = settings.customCategories
+                val settingsSnapshot = settings
+                val stringsSnapshot = strings
+                val prevId = aiLastInteractionId
+
+                val now = Date()
+                val dateKey = TaskRepository.dateKeyWithOffset(0)
+                val timeText = SimpleDateFormat("HH:mm", Locale.US).format(now)
+                val dayOfWeek = SimpleDateFormat("EEEE", Locale.ENGLISH).format(now)
+                val systemPrompt = GeminiPromptBuilder.buildSystemInstruction(
+                    languageCode = settingsSnapshot.language.code,
+                    currentDateKey = dateKey,
+                    currentTimeText = timeText,
+                    dayOfWeek = dayOfWeek
+                )
+                val userPayload = GeminiPromptBuilder.buildUserPayload(
+                    userMessage = clean,
+                    tasks = tasksSnapshot,
+                    customCategories = categoriesSnapshot,
+                    defaultPriority = settingsSnapshot.defaultPriority,
+                    defaultCategory = settingsSnapshot.defaultCategory,
+                    defaultCustomCategory = settingsSnapshot.defaultCustomCategory
+                )
+
+                scope.launch {
+                    val result = GeminiApiClient.sendMessage(
+                        apiKey = settingsSnapshot.geminiApiKey,
+                        model = settingsSnapshot.geminiModel,
+                        systemInstruction = systemPrompt,
+                        userInput = userPayload,
+                        previousInteractionId = prevId
+                    )
+                    aiLoading = false
+                    result.fold(
+                        onSuccess = { botResult ->
+                            aiLastInteractionId = botResult.interactionId ?: aiLastInteractionId
+                            val exec = GeminiTaskExecutor.applyActions(
+                                tasks = tasks,
+                                customCategories = settings.customCategories,
+                                actions = botResult.actions,
+                                settings = settings,
+                                strings = stringsSnapshot
+                            )
+                            if (exec.hasChanges) {
+                                aiUndoSnapshot = tasks to settings.customCategories
+                                exec.cancelledAlarmTaskIds.forEach { taskId ->
+                                    NotificationHelper.cancelAlarm(context, taskId)
+                                    if (timerTaskId == taskId) stopPomodoro()
+                                }
+                                if (exec.updatedCustomCategories != settings.customCategories) {
+                                    onSettingsChange(settings.copy(customCategories = exec.updatedCustomCategories))
+                                }
+                                updateTasks(exec.updatedTasks)
+                                if (settings.notificationsEnabled && exec.tasksToSchedule.isNotEmpty()) {
+                                    ensureNotificationPermission()
+                                    exec.tasksToSchedule.forEach { t ->
+                                        val rem = t.reminderAtMillis
+                                        if (rem != null && !t.isDone) {
+                                            NotificationHelper.scheduleAlarm(
+                                                context = context,
+                                                taskId = t.id,
+                                                title = stringsSnapshot.reminderNotificationTitle,
+                                                body = t.title,
+                                                triggerAtMillis = rem,
+                                                sound = settings.notificationSound,
+                                                customSoundUri = settings.notificationSoundUri
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                            aiMessages = aiMessages + GeminiChatMessage(
+                                isUser = false,
+                                text = botResult.reply,
+                                actionSummaries = exec.summaries
+                            )
+                        },
+                        onFailure = { err ->
+                            aiMessages = aiMessages + GeminiChatMessage(
+                                isUser = false,
+                                text = "${stringsSnapshot.aiErrorPrefix}${err.message ?: "error"}",
+                                isError = true
+                            )
+                        }
+                    )
+                }
+            },
+            onNewChat = {
+                aiMessages = emptyList()
+                aiLastInteractionId = null
+                aiUndoSnapshot = null
+            },
+            onUndoLastChange = {
+                val snap = aiUndoSnapshot ?: return@AiAssistantDialog
+                updateTasks(snap.first)
+                if (snap.second != settings.customCategories) {
+                    onSettingsChange(settings.copy(customCategories = snap.second))
+                }
+                syncAllAlarms(settings, strings, snap.first)
+                aiUndoSnapshot = null
+                scope.launch {
+                    snackbarHostState.showSnackbar(
+                        message = strings.aiUndoDone,
+                        duration = SnackbarDuration.Short
+                    )
+                }
+            },
+            onOpenSettings = {
+                showAiAssistant = false
+                showSettings = true
+            },
+            onDismiss = { showAiAssistant = false }
         )
     }
 }

@@ -28,6 +28,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Label
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Language
@@ -37,11 +38,14 @@ import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilterChip
@@ -64,6 +68,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -71,11 +76,15 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
+import com.example.taskplanner.ai.GeminiApiClient
 import com.example.taskplanner.data.AppLanguage
+import kotlinx.coroutines.launch
 import com.example.taskplanner.data.AppSettings
 import com.example.taskplanner.data.NotificationSound
 import com.example.taskplanner.data.SettingsRepository
@@ -104,6 +113,10 @@ fun SettingsScreen(
     var confirmClearDialog by remember { mutableStateOf(false) }
     var newCategoryText by remember { mutableStateOf("") }
     var categoryError by remember { mutableStateOf<String?>(null) }
+    var showApiKey by remember { mutableStateOf(false) }
+    var testingGemini by remember { mutableStateOf(false) }
+    var geminiTestStatus by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
+    val scope = rememberCoroutineScope()
 
     val ringtonePickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
@@ -607,6 +620,142 @@ fun SettingsScreen(
             }
 
             SettingsCard(
+                icon = Icons.Default.AutoAwesome,
+                title = strings.sectionAiAssistant
+            ) {
+                Text(
+                    text = if (settings.geminiApiKey.isNotBlank()) strings.aiKeyConfiguredBadge
+                    else strings.aiKeyMissingHint,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (settings.geminiApiKey.isNotBlank()) MaterialTheme.colorScheme.primary
+                    else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = settings.geminiApiKey,
+                    onValueChange = { nextKey ->
+                        onSettingsChange(settings.copy(geminiApiKey = nextKey.trim()))
+                        geminiTestStatus = null
+                    },
+                    label = { Text(strings.aiApiKeyLabel) },
+                    placeholder = { Text(strings.aiApiKeyPlaceholder) },
+                    singleLine = true,
+                    visualTransformation = if (showApiKey) VisualTransformation.None
+                    else PasswordVisualTransformation(),
+                    trailingIcon = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (settings.geminiApiKey.isNotEmpty()) {
+                                IconButton(
+                                    onClick = {
+                                        onSettingsChange(settings.copy(geminiApiKey = ""))
+                                        geminiTestStatus = null
+                                    },
+                                    modifier = Modifier.size(36.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Close,
+                                        contentDescription = strings.aiClearKeyContentDescription
+                                    )
+                                }
+                            }
+                            IconButton(
+                                onClick = { showApiKey = !showApiKey },
+                                modifier = Modifier.size(36.dp)
+                            ) {
+                                Icon(
+                                    imageVector = if (showApiKey) Icons.Default.VisibilityOff
+                                    else Icons.Default.Visibility,
+                                    contentDescription = if (showApiKey) strings.aiHideKeyContentDescription
+                                    else strings.aiShowKeyContentDescription
+                                )
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = strings.aiApiKeyHint,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                Text(
+                    text = strings.aiModelLabel,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    SettingsRepository.ALLOWED_GEMINI_MODELS.forEach { modelId ->
+                        FilterChip(
+                            selected = settings.geminiModel == modelId,
+                            onClick = {
+                                onSettingsChange(settings.copy(geminiModel = modelId))
+                                geminiTestStatus = null
+                            },
+                            label = {
+                                Text(
+                                    text = modelId,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                OutlinedButton(
+                    onClick = {
+                        testingGemini = true
+                        geminiTestStatus = null
+                        val key = settings.geminiApiKey
+                        val model = settings.geminiModel
+                        scope.launch {
+                            val result = GeminiApiClient.testConnection(key, model)
+                            testingGemini = false
+                            geminiTestStatus = result.fold(
+                                onSuccess = { info -> true to strings.aiTestSuccess(info) },
+                                onFailure = { err -> false to strings.aiTestFailed(err.message ?: "error") }
+                            )
+                        }
+                    },
+                    enabled = settings.geminiApiKey.isNotBlank() && !testingGemini,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
+                ) {
+                    if (testingGemini) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(16.dp),
+                            strokeWidth = 2.dp
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(strings.aiTestingConnection)
+                    } else {
+                        Text(
+                            text = strings.aiTestConnection,
+                            textAlign = TextAlign.Center,
+                            maxLines = 2
+                        )
+                    }
+                }
+                geminiTestStatus?.let { (ok, message) ->
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = message,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (ok) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.error
+                    )
+                }
+            }
+
+            SettingsCard(
                 icon = Icons.Default.DeleteSweep,
                 title = strings.sectionData
             ) {
@@ -648,7 +797,7 @@ fun SettingsScreen(
             }
 
             Text(
-                text = strings.versionLabel("1.5.0"),
+                text = strings.versionLabel("1.6.0"),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,

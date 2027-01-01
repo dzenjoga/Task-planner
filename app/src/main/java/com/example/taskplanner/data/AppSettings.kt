@@ -40,7 +40,9 @@ data class AppSettings(
     val defaultPriority: TaskPriority = TaskPriority.MEDIUM,
     val defaultCategory: TaskCategory = TaskCategory.PERSONAL,
     val defaultCustomCategory: String = "",
-    val customCategories: List<String> = emptyList()
+    val customCategories: List<String> = emptyList(),
+    val geminiApiKey: String = "",
+    val geminiModel: String = SettingsRepository.DEFAULT_GEMINI_MODEL
 )
 
 class SettingsRepository(context: Context) {
@@ -58,6 +60,10 @@ class SettingsRepository(context: Context) {
         val priorityName = prefs.getString(KEY_DEFAULT_PRIORITY, TaskPriority.MEDIUM.name)
         val categoryName = prefs.getString(KEY_DEFAULT_CATEGORY, TaskCategory.PERSONAL.name)
         val defaultCustom = prefs.getString(KEY_DEFAULT_CUSTOM_CATEGORY, "").orEmpty()
+        val geminiApiKey = prefs.getString(KEY_GEMINI_API_KEY, "").orEmpty()
+        val geminiModelRaw = prefs.getString(KEY_GEMINI_MODEL, DEFAULT_GEMINI_MODEL).orEmpty()
+        val resolvedGeminiModel = geminiModelRaw.takeIf { it in ALLOWED_GEMINI_MODELS }
+            ?: DEFAULT_GEMINI_MODEL
         val rawCustomList = prefs.getString(KEY_CUSTOM_CATEGORIES, null)
         val customList = if (rawCustomList.isNullOrBlank()) {
             emptyList()
@@ -97,7 +103,9 @@ class SettingsRepository(context: Context) {
             defaultCategory = TaskCategory.entries.firstOrNull { it.name == categoryName }
                 ?: TaskCategory.PERSONAL,
             defaultCustomCategory = resolvedDefaultCustom,
-            customCategories = customList
+            customCategories = customList,
+            geminiApiKey = geminiApiKey,
+            geminiModel = resolvedGeminiModel
         )
     }
 
@@ -122,11 +130,14 @@ class SettingsRepository(context: Context) {
             .putString(KEY_DEFAULT_CATEGORY, settings.defaultCategory.name)
             .putString(KEY_DEFAULT_CUSTOM_CATEGORY, settings.defaultCustomCategory)
             .putString(KEY_CUSTOM_CATEGORIES, arr.toString())
+            .putString(KEY_GEMINI_API_KEY, settings.geminiApiKey.trim())
+            .putString(KEY_GEMINI_MODEL, settings.geminiModel)
             .apply()
     }
 
     fun resetSettings(): AppSettings {
-        val defaults = AppSettings()
+        val currentKey = prefs.getString(KEY_GEMINI_API_KEY, "").orEmpty()
+        val defaults = AppSettings(geminiApiKey = currentKey)
         saveSettings(defaults)
         return defaults
     }
@@ -145,7 +156,15 @@ class SettingsRepository(context: Context) {
         private const val KEY_DEFAULT_CATEGORY = "settings_default_category"
         private const val KEY_DEFAULT_CUSTOM_CATEGORY = "settings_default_custom_category"
         private const val KEY_CUSTOM_CATEGORIES = "settings_custom_categories"
+        private const val KEY_GEMINI_API_KEY = "settings_gemini_api_key"
+        private const val KEY_GEMINI_MODEL = "settings_gemini_model"
 
         val ALLOWED_POMODORO_MINUTES = listOf(15, 25, 30, 45, 60)
+        const val DEFAULT_GEMINI_MODEL = "gemini-helium"
+        val ALLOWED_GEMINI_MODELS = listOf(
+            "gemini-helium",
+            "gemini-3.5-flash-lite",
+            "gemini-4-neon"
+        )
     }
 }

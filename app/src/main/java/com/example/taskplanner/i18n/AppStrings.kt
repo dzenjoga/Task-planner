@@ -130,7 +130,48 @@ data class AppStrings(
     val soundAlarm: String,
     val soundRingtone: String,
     val soundSilent: String,
-    val pickCustomSound: String
+    val pickCustomSound: String,
+    // AI Assistant (Gemini)
+    val aiAssistantTitle: String,
+    val aiOpenContentDescription: String,
+    val aiNewChatContentDescription: String,
+    val aiCloseContentDescription: String,
+    val aiSendContentDescription: String,
+    val aiInputPlaceholder: String,
+    val aiThinking: String,
+    val aiSetupTitle: String,
+    val aiSetupDescription: String,
+    val aiOpenSettingsButton: String,
+    val aiWelcomeText: String,
+    val aiQuickPlanToday: String,
+    val aiQuickCreateThree: String,
+    val aiQuickUrgent: String,
+    val aiQuickPromptPlanToday: String,
+    val aiQuickPromptCreateThree: String,
+    val aiQuickPromptUrgent: String,
+    val aiUndoLastAction: String,
+    val aiUndoDone: String,
+    val aiErrorPrefix: String,
+    val aiActionCreatedTaskFormat: String,
+    val aiActionCompletedTaskFormat: String,
+    val aiActionReopenedTaskFormat: String,
+    val aiActionUpdatedTaskFormat: String,
+    val aiActionDeletedTaskFormat: String,
+    val aiActionCreatedCategoryFormat: String,
+    val sectionAiAssistant: String,
+    val aiApiKeyLabel: String,
+    val aiApiKeyPlaceholder: String,
+    val aiApiKeyHint: String,
+    val aiShowKeyContentDescription: String,
+    val aiHideKeyContentDescription: String,
+    val aiClearKeyContentDescription: String,
+    val aiModelLabel: String,
+    val aiTestConnection: String,
+    val aiTestingConnection: String,
+    val aiTestSuccessFormat: String,
+    val aiTestFailedFormat: String,
+    val aiKeyMissingHint: String,
+    val aiKeyConfiguredBadge: String
 ) {
     private val locale: Locale
         get() = Locale(languageCode)
@@ -180,6 +221,30 @@ data class AppStrings(
 
     fun versionLabel(version: String): String =
         versionLabelFormat.format(locale, version)
+
+    fun aiActionCreatedTask(title: String): String =
+        aiActionCreatedTaskFormat.format(locale, title)
+
+    fun aiActionCompletedTask(title: String): String =
+        aiActionCompletedTaskFormat.format(locale, title)
+
+    fun aiActionReopenedTask(title: String): String =
+        aiActionReopenedTaskFormat.format(locale, title)
+
+    fun aiActionUpdatedTask(title: String): String =
+        aiActionUpdatedTaskFormat.format(locale, title)
+
+    fun aiActionDeletedTask(title: String): String =
+        aiActionDeletedTaskFormat.format(locale, title)
+
+    fun aiActionCreatedCategory(name: String): String =
+        aiActionCreatedCategoryFormat.format(locale, name)
+
+    fun aiTestSuccess(info: String): String =
+        aiTestSuccessFormat.format(locale, info)
+
+    fun aiTestFailed(error: String): String =
+        aiTestFailedFormat.format(locale, error)
 
     fun formatDueLabel(key: String): String {
         if (key.isBlank()) return dueNone
@@ -323,7 +388,47 @@ private val RuStrings = AppStrings(
     soundAlarm = "Будильник",
     soundRingtone = "Мелодия",
     soundSilent = "Без звука",
-    pickCustomSound = "Выбрать звук на телефоне"
+    pickCustomSound = "Выбрать звук на телефоне",
+    aiAssistantTitle = "GTD AI",
+    aiOpenContentDescription = "Открыть ИИ-помощника Gemini",
+    aiNewChatContentDescription = "Новый диалог",
+    aiCloseContentDescription = "Закрыть",
+    aiSendContentDescription = "Отправить",
+    aiInputPlaceholder = "Например: добавь задачу на завтра…",
+    aiThinking = "Gemini думает…",
+    aiSetupTitle = "Подключите Gemini",
+    aiSetupDescription = "Укажите свой API-ключ из Google AI Studio (aistudio.google.com/apikey) в настройках. Ключ хранится только на вашем телефоне.",
+    aiOpenSettingsButton = "Открыть настройки",
+    aiWelcomeText = "Я могу создавать, менять, отмечать и удалять задачи, создавать категории и планировать день.",
+    aiQuickPlanToday = "План на день",
+    aiQuickCreateThree = "3 задачи",
+    aiQuickUrgent = "Что срочно?",
+    aiQuickPromptPlanToday = "Составь краткий план на сегодня по моим активным задачам.",
+    aiQuickPromptCreateThree = "Предложи и создай 3 полезные задачи для порядка в делах на сегодня.",
+    aiQuickPromptUrgent = "Какие задачи самые приоритетные прямо сейчас?",
+    aiUndoLastAction = "Отменить изменения",
+    aiUndoDone = "Изменения отменены",
+    aiErrorPrefix = "Ошибка Gemini: ",
+    aiActionCreatedTaskFormat = "Создана: %s",
+    aiActionCompletedTaskFormat = "Готово: %s",
+    aiActionReopenedTaskFormat = "Возвращена: %s",
+    aiActionUpdatedTaskFormat = "Обновлена: %s",
+    aiActionDeletedTaskFormat = "Удалена: %s",
+    aiActionCreatedCategoryFormat = "Категория: %s",
+    sectionAiAssistant = "ИИ-бот (Gemini)",
+    aiApiKeyLabel = "API-ключ Gemini",
+    aiApiKeyPlaceholder = "AIza…",
+    aiApiKeyHint = "Ключ можно получить на aistudio.google.com/apikey. Хранится локально на устройстве и не отправляется в GitHub.",
+    aiShowKeyContentDescription = "Показать ключ",
+    aiHideKeyContentDescription = "Скрыть ключ",
+    aiClearKeyContentDescription = "Очистить ключ",
+    aiModelLabel = "Модель",
+    aiTestConnection = "Проверить подключение",
+    aiTestingConnection = "Проверка…",
+    aiTestSuccessFormat = "Подключено: %s",
+    aiTestFailedFormat = "Не удалось подключиться: %s",
+    aiKeyMissingHint = "Добавьте API-ключ, чтобы управлять задачами через ИИ-бота.",
+    aiKeyConfiguredBadge = "Ключ сохранён"
 )
 
 private val EnStrings = AppStrings(
@@ -445,7 +550,47 @@ private val EnStrings = AppStrings(
     soundAlarm = "Alarm",
     soundRingtone = "Ringtone",
     soundSilent = "Silent",
-    pickCustomSound = "Choose phone sound"
+    pickCustomSound = "Choose phone sound",
+    aiAssistantTitle = "GTD AI",
+    aiOpenContentDescription = "Open Gemini AI assistant",
+    aiNewChatContentDescription = "New chat",
+    aiCloseContentDescription = "Close",
+    aiSendContentDescription = "Send",
+    aiInputPlaceholder = "e.g. add a task for tomorrow…",
+    aiThinking = "Gemini is thinking…",
+    aiSetupTitle = "Connect Gemini",
+    aiSetupDescription = "Add your API key from Google AI Studio (aistudio.google.com/apikey) in Settings. The key stays only on your phone.",
+    aiOpenSettingsButton = "Open settings",
+    aiWelcomeText = "I can create, edit, complete, and delete tasks, add categories, and help plan your day.",
+    aiQuickPlanToday = "Plan today",
+    aiQuickCreateThree = "3 tasks",
+    aiQuickUrgent = "What's urgent?",
+    aiQuickPromptPlanToday = "Make a short plan for today based on my active tasks.",
+    aiQuickPromptCreateThree = "Suggest and create 3 useful tasks to organize my day today.",
+    aiQuickPromptUrgent = "Which tasks are the highest priority right now?",
+    aiUndoLastAction = "Undo changes",
+    aiUndoDone = "Changes undone",
+    aiErrorPrefix = "Gemini error: ",
+    aiActionCreatedTaskFormat = "Created: %s",
+    aiActionCompletedTaskFormat = "Done: %s",
+    aiActionReopenedTaskFormat = "Reopened: %s",
+    aiActionUpdatedTaskFormat = "Updated: %s",
+    aiActionDeletedTaskFormat = "Deleted: %s",
+    aiActionCreatedCategoryFormat = "Category: %s",
+    sectionAiAssistant = "AI Bot (Gemini)",
+    aiApiKeyLabel = "Gemini API key",
+    aiApiKeyPlaceholder = "AIza…",
+    aiApiKeyHint = "Get a key at aistudio.google.com/apikey. Stored locally on this device only.",
+    aiShowKeyContentDescription = "Show key",
+    aiHideKeyContentDescription = "Hide key",
+    aiClearKeyContentDescription = "Clear key",
+    aiModelLabel = "Model",
+    aiTestConnection = "Test connection",
+    aiTestingConnection = "Testing…",
+    aiTestSuccessFormat = "Connected: %s",
+    aiTestFailedFormat = "Connection failed: %s",
+    aiKeyMissingHint = "Add an API key to manage tasks with the AI bot.",
+    aiKeyConfiguredBadge = "Key saved"
 )
 
 private val EsStrings = AppStrings(
@@ -567,7 +712,47 @@ private val EsStrings = AppStrings(
     soundAlarm = "Alarma",
     soundRingtone = "Tono",
     soundSilent = "Silencio",
-    pickCustomSound = "Elegir sonido del teléfono"
+    pickCustomSound = "Elegir sonido del teléfono",
+    aiAssistantTitle = "GTD AI",
+    aiOpenContentDescription = "Abrir asistente IA Gemini",
+    aiNewChatContentDescription = "Nuevo chat",
+    aiCloseContentDescription = "Cerrar",
+    aiSendContentDescription = "Enviar",
+    aiInputPlaceholder = "Ej.: añadir tarea para mañana…",
+    aiThinking = "Gemini está pensando…",
+    aiSetupTitle = "Conectar Gemini",
+    aiSetupDescription = "Añade tu clave API de Google AI Studio (aistudio.google.com/apikey) en Ajustes. Se guarda solo en tu teléfono.",
+    aiOpenSettingsButton = "Abrir ajustes",
+    aiWelcomeText = "Puedo crear, editar, completar y eliminar tareas, añadir categorías y planificar tu día.",
+    aiQuickPlanToday = "Plan de hoy",
+    aiQuickCreateThree = "3 tareas",
+    aiQuickUrgent = "¿Qué urge?",
+    aiQuickPromptPlanToday = "Haz un plan corto para hoy con mis tareas activas.",
+    aiQuickPromptCreateThree = "Sugiere y crea 3 tareas útiles para organizar mi día.",
+    aiQuickPromptUrgent = "¿Qué tareas tienen mayor prioridad ahora mismo?",
+    aiUndoLastAction = "Deshacer cambios",
+    aiUndoDone = "Cambios deshechos",
+    aiErrorPrefix = "Error de Gemini: ",
+    aiActionCreatedTaskFormat = "Creada: %s",
+    aiActionCompletedTaskFormat = "Lista: %s",
+    aiActionReopenedTaskFormat = "Reabierta: %s",
+    aiActionUpdatedTaskFormat = "Actualizada: %s",
+    aiActionDeletedTaskFormat = "Eliminada: %s",
+    aiActionCreatedCategoryFormat = "Categoría: %s",
+    sectionAiAssistant = "Bot IA (Gemini)",
+    aiApiKeyLabel = "Clave API de Gemini",
+    aiApiKeyPlaceholder = "AIza…",
+    aiApiKeyHint = "Obtén una clave en aistudio.google.com/apikey. Se guarda solo en este dispositivo.",
+    aiShowKeyContentDescription = "Mostrar clave",
+    aiHideKeyContentDescription = "Ocultar clave",
+    aiClearKeyContentDescription = "Borrar clave",
+    aiModelLabel = "Modelo",
+    aiTestConnection = "Probar conexión",
+    aiTestingConnection = "Probando…",
+    aiTestSuccessFormat = "Conectado: %s",
+    aiTestFailedFormat = "Error de conexión: %s",
+    aiKeyMissingHint = "Añade una clave API para gestionar tareas con el bot IA.",
+    aiKeyConfiguredBadge = "Clave guardada"
 )
 
 fun stringsFor(language: AppLanguage): AppStrings = when (language) {

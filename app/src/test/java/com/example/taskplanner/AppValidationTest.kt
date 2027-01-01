@@ -48,7 +48,20 @@ class AppValidationTest {
             assertTrue(s.timeIsUp("Sprint").contains("Sprint"))
             assertTrue(s.clearCompletedConfirmBody(4).contains("4"))
             assertTrue(s.clearedCompletedSnackbar(4).contains("4"))
-            assertTrue(s.versionLabel("1.5.0").contains("1.5.0"))
+            assertTrue(s.versionLabel("1.6.0").contains("1.6.0"))
+            assertTrue(s.aiAssistantTitle.isNotBlank())
+            assertTrue(s.sectionAiAssistant.isNotBlank())
+            assertTrue(s.aiQuickPlanToday.isNotBlank())
+            assertTrue(s.aiQuickCreateThree.isNotBlank())
+            assertTrue(s.aiQuickUrgent.isNotBlank())
+            assertTrue(s.aiActionCreatedTask("Test").contains("Test"))
+            assertTrue(s.aiActionCompletedTask("Test").contains("Test"))
+            assertTrue(s.aiActionReopenedTask("Test").contains("Test"))
+            assertTrue(s.aiActionUpdatedTask("Test").contains("Test"))
+            assertTrue(s.aiActionDeletedTask("Test").contains("Test"))
+            assertTrue(s.aiActionCreatedCategory("Sport").contains("Sport"))
+            assertTrue(s.aiTestSuccess("gemini-helium").contains("gemini-helium"))
+            assertTrue(s.aiTestFailed("401").contains("401"))
             TaskPriority.entries.forEach { p ->
                 assertTrue(s.priorityLabel(p).isNotBlank())
             }
@@ -97,5 +110,7 @@ class AppValidationTest {
         assertEquals("", settings.defaultCustomCategory)
         assertTrue(settings.customCategories.isEmpty())
         assertFalse(settings.customCategories.contains("Work"))
+        assertEquals("", settings.geminiApiKey)
+        assertEquals("gemini-helium", settings.geminiModel)
     }
 }
